@@ -1,0 +1,2670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoyaltyPulse Enterprise — Points Redemption & Exact Bill Engine</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-alt: #1c2842;
+      --border: #2a3958;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; }
+
+    /* Header & Navigation */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+    .brand span.logo-accent { color: var(--primary); }
+    .brand p { font-size: 0.83rem; color: var(--muted); margin-top: 2px; }
+
+    nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    nav button {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.88rem;
+      transition: all 0.15s ease;
+    }
+    nav button:hover { color: var(--text); border-color: var(--primary); }
+    nav button.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+    }
+
+    /* Global KPI Bar */
+    .kpi-ribbon {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 960px) { .kpi-ribbon { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { .kpi-ribbon { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+    .kpi-card .k-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 600; }
+    .kpi-card .k-val { font-size: 1.32rem; font-weight: 700; margin-top: 4px; }
+
+    /* Views & Layout */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 920px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .card h2 { font-size: 1.08rem; margin-bottom: 3px; }
+    .card .subtitle { font-size: 0.84rem; color: var(--muted); }
+
+    /* Stat Boxes */
+    .stat-box {
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 12px;
+      border: 1px solid var(--border);
+    }
+    .stat-box .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+    .stat-box .value { font-size: 1.2rem; font-weight: 700; margin-top: 3px; }
+    .stat-box .sub-note { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+
+    /* Redemption Interactive Panel */
+    .redeem-panel {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .redeem-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .redeem-top-row .title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .redeem-rate-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.16);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.32);
+    }
+    .pool-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-bottom: 11px;
+    }
+    .pool-item .pl {
+      font-size: 0.69rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+    .pool-item .pv {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .redeem-input-group {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .redeem-cash-badge {
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      min-width: 132px;
+      text-align: center;
+    }
+    .redeem-slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .redeem-slider-row input[type="range"] {
+      flex: 1;
+      padding: 0;
+      height: 6px;
+      accent-color: var(--purple);
+      cursor: pointer;
+    }
+    .redeem-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .preset-chip {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .preset-chip:hover:not(:disabled) {
+      border-color: var(--purple);
+      color: #d8b4fe;
+    }
+    .preset-chip.active {
+      background: rgba(168, 85, 247, 0.22);
+      border-color: var(--purple);
+      color: #e9d5ff;
+    }
+    .preset-chip:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .redeem-helper-meta {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin-top: 8px;
+      background: var(--bg);
+      border-radius: 999px;
+      height: 7px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.25s ease;
+    }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Forms & Inputs */
+    .form-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.83rem; color: var(--muted); margin-bottom: 5px; font-weight: 500; }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.9rem;
+      color-scheme: dark;
+    }
+    .redeem-panel input[type="number"] {
+      background: var(--surface);
+    }
+    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    input:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      gap: 8px;
+    }
+    .label-row label { margin-bottom: 0; }
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    .field-hint {
+      font-size: 0.76rem;
+      margin-top: 6px;
+      color: var(--warning);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { border-color: var(--primary); color: #93c5fd; }
+    .btn-accent { background: var(--accent); color: #042f2e; }
+    .btn-accent:hover { filter: brightness(1.08); }
+    .btn-purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.35); }
+    .btn-purple:hover { background: var(--purple); color: #fff; }
+    .btn-warning { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .btn-warning:hover { background: var(--warning); color: #000; }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
+    .btn-danger:hover { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.79rem; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 10px 11px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    tr:hover td { background: rgba(255, 255, 255, 0.015); }
+
+    /* Unified 3-Field Inline Add Row for Basis Thresholds */
+    .unified-rule-form {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) auto;
+      gap: 8px;
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+      align-items: end;
+    }
+    @media (max-width: 780px) {
+      .unified-rule-form { grid-template-columns: 1fr 1fr; }
+    }
+    .unified-rule-form .mini-field label,
+    .ledger-filter-bar .mini-field label {
+      font-size: 0.72rem;
+      margin-bottom: 3px;
+      color: var(--muted);
+    }
+    .unified-rule-form input,
+    .ledger-filter-bar input,
+    .ledger-filter-bar select {
+      padding: 8px 10px;
+      font-size: 0.86rem;
+    }
+
+    /* Master Order Ledger Filter Bar */
+    .ledger-filter-bar {
+      display: grid;
+      grid-template-columns: 2fr 1.3fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: end;
+      background: var(--bg);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    @media (max-width: 920px) {
+      .ledger-filter-bar { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 540px) {
+      .ledger-filter-bar { grid-template-columns: 1fr; }
+    }
+
+    .ledger-summary-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 14px;
+      margin-bottom: 14px;
+      background: var(--surface-alt);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 0.83rem;
+    }
+    .ledger-summary-strip .metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* Expandable Customer Order Drawer */
+    tr.orders-drawer-row td {
+      background: #0e1628;
+      padding: 14px 18px;
+      border-bottom: 2px solid var(--primary);
+    }
+    .drawer-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .drawer-header h4 { font-size: 0.9rem; color: #93c5fd; }
+    .sub-table th, .sub-table td { padding: 7px 10px; font-size: 0.82rem; }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+    }
+    .badge.green { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .badge.amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+    .badge.purple { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+    .badge.red { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+
+    /* Breakdown Box */
+    .breakdown {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .breakdown-section-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 14px 0 4px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .breakdown-section-title:first-child { margin-top: 0; }
+    .breakdown-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 0.87rem;
+      border-bottom: 1px dashed var(--border);
+      gap: 10px;
+    }
+    .breakdown-row .row-sub {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .breakdown-row.total-row {
+      border-bottom: none;
+      font-weight: 700;
+      font-size: 0.98rem;
+      padding-top: 10px;
+    }
+
+    .notice-banner {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fcd34d;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.83rem;
+      margin-bottom: 16px;
+    }
+
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 2fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 680px) { .filter-bar { grid-template-columns: 1fr; } }
+
+    .action-group { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .backup-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .backup-box h3 { font-size: 0.96rem; margin-bottom: 6px; }
+    .backup-box p { font-size: 0.82rem; color: var(--muted); margin-bottom: 12px; }
+    code.inline {
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.78rem;
+      color: #93c5fd;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 200;
+      overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 480px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+    }
+    .modal.modal-wide { max-width: 780px; }
+    .modal h3 { margin-bottom: 4px; font-size: 1.12rem; }
+    .modal p.modal-sub { font-size: 0.83rem; color: var(--muted); margin-bottom: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+    /* Printable Loyalty Statement Sheet */
+    .statement-paper {
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 8px;
+      padding: 28px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .stmt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      gap: 16px;
+    }
+    .stmt-top h2 { font-size: 1.35rem; color: #0f172a; margin: 0; }
+    .stmt-top p { font-size: 0.82rem; color: #475569; margin-top: 2px; }
+    .stmt-meta { text-align: right; font-size: 0.82rem; color: #334155; }
+    .stmt-kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .stmt-kpi {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 10px;
+      background: #f8fafc;
+    }
+    .stmt-kpi .sl { font-size: 0.7rem; text-transform: uppercase; color: #64748b; font-weight: 700; }
+    .stmt-kpi .sv { font-size: 1.15rem; font-weight: 700; color: #0f172a; margin-top: 2px; }
+    .stmt-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; margin-bottom: 14px; }
+    .stmt-table th {
+      background: #f1f5f9;
+      color: #334155;
+      border-bottom: 1px solid #94a3b8;
+      padding: 8px;
+      font-size: 0.72rem;
+    }
+    .stmt-table td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px;
+      color: #1e293b;
+    }
+    .stmt-footer {
+      font-size: 0.78rem;
+      color: #64748b;
+      border-top: 1px solid #cbd5e1;
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--accent);
+      color: #042f2e;
+      font-weight: 700;
+      padding: 12px 18px;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 300;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media print {
+      body * { visibility: hidden; }
+      #statement-modal, #statement-modal * { visibility: visible; }
+      #statement-modal {
+        position: absolute;
+        inset: 0;
+        background: #fff !important;
+        padding: 0 !important;
+        display: block !important;
+      }
+      #statement-modal .modal {
+        max-width: 100% !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        background: #fff !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Loyalty<span class="logo-accent">Pulse</span> <span class="badge purple">REDEEM-ONLY ENGINE</span></h1>
+        <p>Discounts Applied Strictly via Loyalty Points Redeemed • Tiered Conversion Rates & Same-Order Point Pool</p>
+      </div>
+      <nav>
+        <button class="active" data-tab="pos">Admin Order Entry</button>
+        <button data-tab="customers">Customer Directory</button>
+        <button data-tab="rules">Unified Basis Rules</button>
+        <button data-tab="history">Master Order Ledger</button>
+        <button data-tab="backup">Backup & CSV Import</button>
+      </nav>
+    </header>
+
+    <!-- GLOBAL KPI RIBBON -->
+    <section class="kpi-ribbon" id="global-kpis"></section>
+
+    <!-- VIEW 1: ADMIN ORDER ENTRY -->
+    <section id="view-pos" class="view active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>1. Record Customer Order & Redeem Points</h2>
+              <p class="subtitle">Bill discounts are applied solely from Loyalty Points Redeemed (Prior + Current Order Earned).</p>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="pos-customer">Select Customer</label>
+            <select id="pos-customer"></select>
+          </div>
+
+          <!-- CUSTOMER PRIOR STANDING SUMMARY -->
+          <div id="pos-customer-stats" class="grid-3" style="margin-bottom: 14px;"></div>
+
+          <div class="grid-2" style="gap: 12px;">
+            <div class="form-group">
+              <label for="pos-date">Order Date</label>
+              <input type="date" id="pos-date" required />
+            </div>
+
+            <div class="form-group">
+              <div class="label-row">
+                <label for="pos-time">Order Time</label>
+                <button type="button" class="link-btn" id="btn-set-now">Set to Now</button>
+              </div>
+              <input type="time" id="pos-time" required />
+            </div>
+          </div>
+
+          <div class="grid-2" style="gap: 12px;">
+            <div class="form-group">
+              <label for="pos-amount">New Order Bill Amount ($)</label>
+              <input type="number" id="pos-amount" min="0.01" step="0.01" value="130" placeholder="0.00" />
+            </div>
+
+            <div class="form-group">
+              <label for="pos-ref">Order ID / Note</label>
+              <input type="text" id="pos-ref" placeholder="e.g., ORD-1007" />
+            </div>
+          </div>
+
+          <!-- INTERACTIVE POINT REDEMPTION ASSISTANT -->
+          <div class="redeem-panel">
+            <div class="redeem-top-row">
+              <span class="title">Redeem Loyalty Points (Prior + Current Order Earned)</span>
+              <span class="redeem-rate-pill" id="pos-rate-pill">Rate: 20 pts = $1.00</span>
+            </div>
+
+            <!-- 3-Part Live Point Pool Summary -->
+            <div class="pool-strip" id="pos-pool-strip"></div>
+
+            <div class="redeem-input-group">
+              <input type="number" id="pos-redeem" min="0" max="0" step="1" value="0" placeholder="Enter points to redeem..." aria-label="Points to redeem" />
+              <div class="redeem-cash-badge" id="pos-redeem-cash">= -$0.00 off</div>
+            </div>
+
+            <div class="redeem-slider-row">
+              <span style="font-size: 0.74rem; color: var(--muted);">0</span>
+              <input type="range" id="pos-redeem-slider" min="0" max="0" step="1" value="0" aria-label="Points redemption slider" />
+              <span style="font-size: 0.74rem; color: var(--muted);" id="pos-slider-max-lbl">0</span>
+            </div>
+
+            <div class="redeem-presets" id="pos-redeem-presets"></div>
+
+            <div class="redeem-helper-meta" id="pos-redeem-meta"></div>
+            <div id="pos-redeem-warning"></div>
+          </div>
+
+          <button class="btn btn-accent" style="width: 100%;" id="btn-complete-tx">
+            Record Order & Recalculate Loyalty
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>2. Point-in-Time Calculation Preview</h2>
+              <p class="subtitle">Shows exact bill breakdown (Gross minus Points Redeemed) and loyalty points statement.</p>
+            </div>
+          </div>
+
+          <div id="pos-backdate-notice"></div>
+          <div class="breakdown" id="pos-preview"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: CUSTOMER LOYALTY DIRECTORY -->
+    <section id="view-customers" class="view">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Register New Customer</h2>
+            <p class="subtitle">Create a customer profile to track orders, lifetime spend, visits, points, and redemption rate.</p>
+          </div>
+        </div>
+        <form id="form-add-customer" class="grid-3">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label>Full Name</label>
+            <input type="text" id="cust-name" required placeholder="e.g., Maya Lin" />
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label>Email / Phone</label>
+            <input type="text" id="cust-contact" required placeholder="e.g., maya@example.com" />
+          </div>
+          <div class="form-group" style="display: flex; align-items: flex-end; margin-bottom: 0;">
+            <button type="submit" class="btn btn-primary" style="width: 100%;">+ Add Customer</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Customer Loyalty Directory & Individual Orders</h2>
+            <p class="subtitle">Edit customer details, view active redemption conversion rate, and inspect expandable order lists.</p>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="text" id="cust-search" placeholder="Search by customer name or email/phone..." />
+          <select id="cust-rate-filter">
+            <option value="all">All Redemption Rates</option>
+          </select>
+          <button class="btn btn-secondary" id="btn-toggle-all-orders">Expand / Collapse All</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Total Paid Till Date</th>
+                <th>Visits</th>
+                <th>Points & Next Rate Milestone</th>
+                <th>Unlocked Redeem Rate</th>
+                <th>Orders & Admin Actions</th>
+              </tr>
+            </thead>
+            <tbody id="customers-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: UNIFIED POINT & REDEMPTION RATE RULES -->
+    <section id="view-rules" class="view">
+      <div class="notice-banner" style="background: rgba(59, 130, 246, 0.12); border-color: rgba(59, 130, 246, 0.35); color: #93c5fd;">
+        <strong>Redemption-Only Discount Rule:</strong> No automatic percentage discount is subtracted from orders. Instead, higher thresholds across Basis 1, 2, and 3 award bonus points and unlock a better <strong>Redemption Conversion Rate</strong> (fewer points needed per $1.00 off when points are redeemed).
+      </div>
+
+      <!-- BASIS 1: TOTAL PAID TILL DATE -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Basis 1: Total Paid Till Date Thresholds</h2>
+            <p class="subtitle">Evaluates cumulative net paid spend ($) to award points and unlock a better redemption conversion rate.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Threshold (Min Paid Till Date)</th>
+                <th>Points Awarded</th>
+                <th>Redemption Conversion Rate</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rules-lifetime-body"></tbody>
+          </table>
+        </div>
+        <div class="unified-rule-form">
+          <div class="mini-field">
+            <label>Min Paid Till Date ($)</label>
+            <input type="number" id="in-life-min" placeholder="e.g., 500" min="0" step="1" />
+          </div>
+          <div class="mini-field">
+            <label>Points Awarded</label>
+            <input type="number" id="in-life-pts" placeholder="e.g., 30" min="0" step="1" />
+          </div>
+          <div class="mini-field">
+            <label>Redeem Rate (pts = $1)</label>
+            <input type="number" id="in-life-rate" placeholder="e.g., 15" min="1" step="1" />
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="addUnifiedThreshold('lifetime')">+ Add Rule</button>
+        </div>
+      </div>
+
+      <!-- BASIS 2: CURRENT ORDER AMOUNT -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Basis 2: Current Order Amount Thresholds</h2>
+            <p class="subtitle">Evaluates net payable order amount ($) to award points and unlock a better redemption conversion rate.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Threshold (Min Net Order)</th>
+                <th>Points Awarded</th>
+                <th>Redemption Conversion Rate</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rules-current-body"></tbody>
+          </table>
+        </div>
+        <div class="unified-rule-form">
+          <div class="mini-field">
+            <label>Min Net Order ($)</label>
+            <input type="number" id="in-curr-min" placeholder="e.g., 150" min="0" step="1" />
+          </div>
+          <div class="mini-field">
+            <label>Points Awarded</label>
+            <input type="number" id="in-curr-pts" placeholder="e.g., 50" min="0" step="1" />
+          </div>
+          <div class="mini-field">
+            <label>Redeem Rate (pts = $1)</label>
+            <input type="number" id="in-curr-rate" placeholder="e.g., 15" min="1" step="1" />
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="addUnifiedThreshold('current')">+ Add Rule</button>
+        </div>
+      </div>
+
+      <!-- BASIS 3: NUMBER OF VISITS -->
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Basis 3: Number of Visits Thresholds</h2>
+            <p class="subtitle">Evaluates cumulative visit milestone count to award points and unlock a better redemption conversion rate.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Threshold (Min Visits)</th>
+                <th>Points Awarded</th>
+                <th>Redemption Conversion Rate</th>
+                <th style="text-align:right;">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="rules-visits-body"></tbody>
+          </table>
+        </div>
+        <div class="unified-rule-form">
+          <div class="mini-field">
+            <label>Min Visit Count</label>
+            <input type="number" id="in-vis-min" placeholder="e.g., 10" min="1" step="1" />
+          </div>
+          <div class="mini-field">
+            <label>Points Awarded</label>
+            <input type="number" id="in-vis-pts" placeholder="e.g., 35" min="0" step="1" />
+          </div>
+          <div class="mini-field">
+            <label>Redeem Rate (pts = $1)</label>
+            <input type="number" id="in-vis-rate" placeholder="e.g., 10" min="1" step="1" />
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="addUnifiedThreshold('visits')">+ Add Rule</button>
+        </div>
+      </div>
+
+      <div style="text-align: right;">
+        <button class="btn btn-danger" onclick="resetDefaults()">Reset All Data & Rules to Factory Default</button>
+      </div>
+    </section>
+
+    <!-- VIEW 4: MASTER ORDER LEDGER WITH FILTERING -->
+    <section id="view-history" class="view">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Master Chronological Order Ledger</h2>
+            <p class="subtitle">Filter transactions by customer, order reference, date range, or visit number.</p>
+          </div>
+        </div>
+
+        <!-- Ledger Filter Bar -->
+        <div class="ledger-filter-bar">
+          <div class="mini-field">
+            <label for="ledger-search">Search Ref, Customer, or Visit #</label>
+            <input type="text" id="ledger-search" placeholder="e.g., ORD-1001, Elena, #2..." />
+          </div>
+          <div class="mini-field">
+            <label for="ledger-cust-filter">Filter by Customer</label>
+            <select id="ledger-cust-filter">
+              <option value="all">All Customers</option>
+            </select>
+          </div>
+          <div class="mini-field">
+            <label for="ledger-date-from">From Date</label>
+            <input type="date" id="ledger-date-from" />
+          </div>
+          <div class="mini-field">
+            <label for="ledger-date-to">To Date</label>
+            <input type="date" id="ledger-date-to" />
+          </div>
+          <div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-ledger-clear" style="height: 36px;">Clear Filters</button>
+          </div>
+        </div>
+
+        <!-- Filtered Totals Strip -->
+        <div class="ledger-summary-strip" id="ledger-summary-strip"></div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Order Date & Time</th>
+                <th>Customer</th>
+                <th>Ref / Visit #</th>
+                <th>Gross Total</th>
+                <th>Points Redemption Discount</th>
+                <th>Net Paid</th>
+                <th>Points (Earned / Used / Rem)</th>
+                <th>Admin Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ledger-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 5: BACKUP, RESTORE & CSV IMPORT -->
+    <section id="view-backup" class="view">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Full System JSON Backup & Restore</h2>
+              <p class="subtitle">Download a complete snapshot of customers, orders, and unified 3-basis threshold rules.</p>
+            </div>
+          </div>
+
+          <div class="backup-box" style="margin-bottom: 14px;">
+            <h3>Export Complete JSON Backup</h3>
+            <p>Saves all customer profiles, order history, and unified threshold rules into a portable <code class="inline">.json</code> file.</p>
+            <button class="btn btn-primary" id="btn-export-json">Download JSON Backup</button>
+          </div>
+
+          <div class="backup-box">
+            <h3>Restore from JSON Backup</h3>
+            <p>Upload a previously exported LoyaltyPulse JSON file. This replaces current browser data.</p>
+            <input type="file" id="input-import-json" accept=".json,application/json" style="margin-bottom: 10px;" />
+            <button class="btn btn-warning" id="btn-import-json">Restore JSON Snapshot</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>CSV Spreadsheet Export & Bulk Order Import</h2>
+              <p class="subtitle">Export enriched order reports or import bulk orders from Excel / CSV spreadsheets.</p>
+            </div>
+          </div>
+
+          <div class="backup-box" style="margin-bottom: 14px;">
+            <h3>Export Orders & Customers to CSV</h3>
+            <p>Download spreadsheets ready for Excel, Google Sheets, or accounting.</p>
+            <div class="action-group">
+              <button class="btn btn-accent" id="btn-export-orders-csv">Export Orders CSV</button>
+              <button class="btn btn-secondary" id="btn-export-customers-csv">Export Customers CSV</button>
+            </div>
+          </div>
+
+          <div class="backup-box">
+            <h3>Bulk Import Orders via CSV</h3>
+            <p>
+              Expected columns: <code class="inline">customer_name,contact,order_date,order_time,gross_amount,ref,points_redeemed</code><br>
+              New customers are created automatically and all orders replay chronologically.
+            </p>
+            <div class="action-group" style="margin-bottom: 10px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-download-csv-template">Download Sample CSV Template</button>
+            </div>
+            <input type="file" id="input-import-csv" accept=".csv,text/csv" style="margin-bottom: 10px;" />
+            <button class="btn btn-primary" id="btn-import-csv">Import Orders CSV</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- EDIT CUSTOMER MODAL -->
+  <div class="modal-backdrop" id="edit-customer-modal">
+    <div class="modal">
+      <h3>Edit Customer Profile</h3>
+      <p class="modal-sub">Update the customer's name or email/phone contact information across all records.</p>
+      <form id="form-edit-customer">
+        <input type="hidden" id="edit-cust-id" />
+        <div class="form-group">
+          <label for="edit-cust-fullname">Full Name</label>
+          <input type="text" id="edit-cust-fullname" required placeholder="e.g., Maya Lin" />
+        </div>
+        <div class="form-group">
+          <label for="edit-cust-contact">Email / Phone</label>
+          <input type="text" id="edit-cust-contact" required placeholder="e.g., maya@example.com" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEditCustomerModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT ORDER MODAL -->
+  <div class="modal-backdrop" id="edit-modal">
+    <div class="modal">
+      <h3>Edit Recorded Order</h3>
+      <p class="modal-sub">Updating this order will automatically replay and recalculate the customer's chronological history.</p>
+      <form id="form-edit-order">
+        <input type="hidden" id="edit-tx-id" />
+        <div class="form-group">
+          <label>Customer</label>
+          <input type="text" id="edit-cust-name" disabled style="opacity: 0.7;" />
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group">
+            <label>Order Date</label>
+            <input type="date" id="edit-date" required />
+          </div>
+          <div class="form-group">
+            <label>Order Time</label>
+            <input type="time" id="edit-time" required />
+          </div>
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group">
+            <label>Order Total Amount ($)</label>
+            <input type="number" id="edit-amount" min="0.01" step="0.01" required />
+          </div>
+          <div class="form-group">
+            <label id="lbl-edit-redeem">Points Redeemed</label>
+            <input type="number" id="edit-redeem" min="0" step="1" required />
+          </div>
+        </div>
+        <div id="edit-redeem-hint" style="font-size: 0.76rem; color: var(--muted); margin-bottom: 12px;"></div>
+        <div class="form-group">
+          <label>Order Ref / Note</label>
+          <input type="text" id="edit-ref" required />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save & Recalculate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- EDIT UNIFIED THRESHOLD RULE MODAL -->
+  <div class="modal-backdrop" id="edit-rule-modal">
+    <div class="modal">
+      <h3 id="edit-rule-title">Edit Threshold Rule</h3>
+      <p class="modal-sub">Saving changes will automatically replay all customer orders and update unlocked redemption rates.</p>
+      <form id="form-edit-rule">
+        <input type="hidden" id="edit-rule-cat" />
+        <input type="hidden" id="edit-rule-orig-min" />
+        <div class="form-group">
+          <label id="lbl-edit-rule-min">Minimum Threshold</label>
+          <input type="number" id="edit-rule-min" min="0" step="1" required />
+        </div>
+        <div class="grid-2" style="gap: 10px;">
+          <div class="form-group">
+            <label>Points Awarded</label>
+            <input type="number" id="edit-rule-pts" min="0" step="1" required />
+          </div>
+          <div class="form-group">
+            <label>Redeem Rate (pts = $1.00)</label>
+            <input type="number" id="edit-rule-rate" min="1" step="1" required />
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeEditRuleModal()">Cancel</button>
+          <button type="submit" class="btn btn-accent">Save Rule & Recalculate</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- PRINTABLE CUSTOMER LOYALTY STATEMENT MODAL -->
+  <div class="modal-backdrop" id="statement-modal">
+    <div class="modal modal-wide">
+      <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+        <div>
+          <h3>Customer Loyalty Statement</h3>
+          <p class="modal-sub" style="margin-bottom: 0;">Print or save as PDF for customer records.</p>
+        </div>
+        <div class="action-group">
+          <button class="btn btn-accent" onclick="window.print()">Print / Save PDF</button>
+          <button class="btn btn-secondary" onclick="closeStatementModal()">Close</button>
+        </div>
+      </div>
+      <div id="statement-content"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'loyalty_pulse_redeem_only_v15';
+
+    const DEFAULT_STATE = {
+      customers: [
+        { id: 'c1', name: 'Aarav Sharma', contact: 'aarav@example.com' },
+        { id: 'c2', name: 'Elena Vance', contact: 'elena@example.com' },
+        { id: 'c3', name: 'Marcus Chen', contact: 'marcus@example.com' }
+      ],
+      rules: {
+        lifetime: [
+          { min: 0, points: 0, redeemRate: 25 },
+          { min: 100, points: 10, redeemRate: 20 },
+          { min: 500, points: 30, redeemRate: 15 },
+          { min: 1000, points: 60, redeemRate: 12 },
+          { min: 2500, points: 120, redeemRate: 10 }
+        ],
+        current: [
+          { min: 25, points: 5, redeemRate: 22 },
+          { min: 75, points: 20, redeemRate: 20 },
+          { min: 150, points: 50, redeemRate: 18 },
+          { min: 300, points: 110, redeemRate: 15 }
+        ],
+        visits: [
+          { min: 1, points: 5, redeemRate: 25 },
+          { min: 5, points: 15, redeemRate: 20 },
+          { min: 10, points: 35, redeemRate: 15 },
+          { min: 20, points: 75, redeemRate: 10 }
+        ]
+      },
+      orders: [
+        { id: 'tx1', customerId: 'c2', orderDate: '2026-10-12', orderTime: '11:30', gross: 320, pointsRedeemed: 0, ref: 'ORD-0940' },
+        { id: 'tx2', customerId: 'c2', orderDate: '2026-11-05', orderTime: '18:45', gross: 410, pointsRedeemed: 0, ref: 'ORD-0975' },
+        { id: 'tx3', customerId: 'c2', orderDate: '2026-12-01', orderTime: '14:20', gross: 280, pointsRedeemed: 100, ref: 'ORD-1001' },
+        { id: 'tx4', customerId: 'c1', orderDate: '2026-11-10', orderTime: '13:10', gross: 160, pointsRedeemed: 0, ref: 'ORD-0981' },
+        { id: 'tx5', customerId: 'c1', orderDate: '2026-11-28', orderTime: '19:15', gross: 210, pointsRedeemed: 0, ref: 'ORD-0998' },
+        { id: 'tx6', customerId: 'c3', orderDate: '2026-11-25', orderTime: '12:05', gross: 85, pointsRedeemed: 0, ref: 'ORD-0992' }
+      ]
+    };
+
+    let state = loadState();
+    let expandedCustomerIds = new Set(['c2']);
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return structuredClone(DEFAULT_STATE);
+      return JSON.parse(saved);
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2900);
+    }
+
+    function compareOrderChronology(a, b) {
+      const tsCmp = `${a.orderDate}T${a.orderTime}`.localeCompare(`${b.orderDate}T${b.orderTime}`);
+      if (tsCmp !== 0) return tsCmp;
+      return String(a.id).localeCompare(String(b.id));
+    }
+
+    function getMatchedRule(list, value) {
+      const sorted = [...list].sort((a, b) => b.min - a.min);
+      return sorted.find(item => value >= item.min) || null;
+    }
+
+    /**
+     * Resolves the customer's best Redemption Conversion Rate (lowest pts per $1.00)
+     * across Basis 1 (Total Paid), Basis 2 (Order Amount), and Basis 3 (Visits).
+     * No automatic % discount is applied.
+     */
+    function resolveCustomerRedeemRate(totalPaid, visits, currentOrderAmount = 0) {
+      const candidates = [];
+
+      const rLifeSpend = getMatchedRule(state.rules.lifetime, totalPaid);
+      if (rLifeSpend) {
+        candidates.push({
+          ...rLifeSpend,
+          source: `Basis 1: $${rLifeSpend.min}+ Paid Till Date`
+        });
+      }
+
+      const rCurrOrder = currentOrderAmount > 0 ? getMatchedRule(state.rules.current, currentOrderAmount) : null;
+      if (rCurrOrder) {
+        candidates.push({
+          ...rCurrOrder,
+          source: `Basis 2: $${rCurrOrder.min}+ Order Amount`
+        });
+      }
+
+      const rVisitCount = getMatchedRule(state.rules.visits, visits);
+      if (rVisitCount) {
+        candidates.push({
+          ...rVisitCount,
+          source: `Basis 3: ${rVisitCount.min}+ Visits`
+        });
+      }
+
+      let redeemRate = 20;
+      let redeemRateSource = 'Default Rate (20 pts = $1.00)';
+      const validRates = candidates.filter(c => !isNaN(Number(c.redeemRate)) && Number(c.redeemRate) > 0);
+      if (validRates.length > 0) {
+        validRates.sort((a, b) => Number(a.redeemRate) - Number(b.redeemRate));
+        redeemRate = Number(validRates[0].redeemRate);
+        redeemRateSource = validRates[0].source;
+      }
+
+      return {
+        redeemRate,
+        redeemRateSource
+      };
+    }
+
+    function getNextRateMilestone(totalPaid, visits) {
+      const current = resolveCustomerRedeemRate(totalPaid, visits, 0);
+      const upcoming = [];
+
+      state.rules.lifetime.forEach(r => {
+        if (r.min > totalPaid && r.redeemRate < current.redeemRate) {
+          upcoming.push({
+            label: `$${(r.min - totalPaid).toFixed(0)} more spend to ${r.redeemRate} pts/$1`,
+            pct: Math.min(100, Math.round((totalPaid / r.min) * 100)),
+            sortGap: (r.min - totalPaid) / Math.max(1, r.min)
+          });
+        }
+      });
+
+      state.rules.visits.forEach(r => {
+        if (r.min > visits && r.redeemRate < current.redeemRate) {
+          const diff = r.min - visits;
+          upcoming.push({
+            label: `${diff} more ${diff === 1 ? 'visit' : 'visits'} to ${r.redeemRate} pts/$1`,
+            pct: Math.min(100, Math.round((visits / r.min) * 100)),
+            sortGap: diff / Math.max(1, r.min)
+          });
+        }
+      });
+
+      upcoming.sort((a, b) => a.sortGap - b.sortGap);
+      return upcoming[0] || null;
+    }
+
+    /**
+     * SINGLE-ORDER CALCULATION KERNEL (REDEMPTION-ONLY DISCOUNT)
+     * - Discount is applied strictly based on Loyalty Points Redeemed (`actualRedeemPts / redeemRate`).
+     * - Net Payable = Gross Amount - Points Redemption Discount.
+     * - Points Earned (Basis 1 & Basis 2) evaluate against Net Payable so redeemed discounts
+     *   properly reduce points earned when crossing threshold brackets.
+     */
+    function calculateSingleOrderOutcome(priorPaid, priorVisits, priorPoints, grossAmount, requestedRedeemPts) {
+      const safePriorPoints = Math.max(0, priorPoints);
+      const safeGross = Math.max(0, +Number(grossAmount).toFixed(2));
+      const newVisits = priorVisits + 1;
+
+      const preRateInfo = resolveCustomerRedeemRate(priorPaid, priorVisits, safeGross);
+      const redeemRate = preRateInfo.redeemRate;
+      const redeemRateSource = preRateInfo.redeemRateSource;
+
+      const maxBillPts = Math.floor(safeGross * redeemRate);
+
+      const evalEarned = (netPaidVal) => {
+        const projPaid = +(priorPaid + netPaidVal).toFixed(2);
+        const mLife = getMatchedRule(state.rules.lifetime, projPaid);
+        const mCurr = getMatchedRule(state.rules.current, netPaidVal);
+        const mVis = getMatchedRule(state.rules.visits, newVisits);
+
+        const ptsLifetime = mLife ? (Number(mLife.points) || 0) : 0;
+        const ptsCurrent = mCurr ? (Number(mCurr.points) || 0) : 0;
+        const ptsVisits = mVis ? (Number(mVis.points) || 0) : 0;
+        return {
+          projPaid,
+          ptsLifetime,
+          ptsCurrent,
+          ptsVisits,
+          totalEarned: ptsLifetime + ptsCurrent + ptsVisits
+        };
+      };
+
+      const upperEarnedInfo = evalEarned(safeGross);
+      const upperPool = safePriorPoints + upperEarnedInfo.totalEarned;
+      const upperMaxRedeemable = Math.min(upperPool, maxBillPts);
+
+      const requestedClean = Math.max(0, Math.floor(Number(requestedRedeemPts) || 0));
+      let actualRedeemPts = Math.min(requestedClean, upperMaxRedeemable);
+      let redeemDiscountAmount = Math.min(safeGross, +(actualRedeemPts / redeemRate).toFixed(2));
+      let netPaid = Math.max(0, +(safeGross - redeemDiscountAmount).toFixed(2));
+
+      let finalEarnedInfo = evalEarned(netPaid);
+      let totalAvailablePool = safePriorPoints + finalEarnedInfo.totalEarned;
+      let maxRedeemablePoints = Math.min(totalAvailablePool, maxBillPts);
+
+      if (actualRedeemPts > maxRedeemablePoints) {
+        actualRedeemPts = maxRedeemablePoints;
+        redeemDiscountAmount = Math.min(safeGross, +(actualRedeemPts / redeemRate).toFixed(2));
+        netPaid = Math.max(0, +(safeGross - redeemDiscountAmount).toFixed(2));
+        finalEarnedInfo = evalEarned(netPaid);
+        totalAvailablePool = safePriorPoints + finalEarnedInfo.totalEarned;
+        maxRedeemablePoints = Math.min(totalAvailablePool, maxBillPts);
+      }
+
+      const remainingPoints = Math.max(0, totalAvailablePool - actualRedeemPts);
+      const postRateInfo = resolveCustomerRedeemRate(finalEarnedInfo.projPaid, newVisits, 0);
+
+      return {
+        grossAmount: safeGross,
+        redeemRate,
+        redeemRateSource,
+        maxBillPts,
+        priorPoints: safePriorPoints,
+        ptsLifetime: finalEarnedInfo.ptsLifetime,
+        ptsCurrent: finalEarnedInfo.ptsCurrent,
+        ptsVisits: finalEarnedInfo.ptsVisits,
+        totalEarned: finalEarnedInfo.totalEarned,
+        totalAvailablePool,
+        maxRedeemablePoints,
+        requestedClean,
+        actualRedeemPts,
+        redeemDiscountAmount,
+        netPaid,
+        projectedTotalPaid: finalEarnedInfo.projPaid,
+        projectedVisits: newVisits,
+        remainingPoints,
+        nextRedeemRate: postRateInfo.redeemRate
+      };
+    }
+
+    /**
+     * CHRONOLOGICAL EVENT-SOURCED REPLAY ENGINE
+     */
+    function computeDerivedData() {
+      const customerMap = new Map();
+
+      state.customers.forEach(c => {
+        const initRate = resolveCustomerRedeemRate(0, 0, 0);
+        customerMap.set(c.id, {
+          ...c,
+          totalPaid: 0,
+          visits: 0,
+          points: 0,
+          totalPointsEarned: 0,
+          totalPointsRedeemed: 0,
+          activeRedeemRate: initRate.redeemRate,
+          orders: []
+        });
+      });
+
+      const chronologicalOrders = [...state.orders].sort(compareOrderChronology);
+      const enrichedOrders = [];
+
+      chronologicalOrders.forEach(raw => {
+        const cust = customerMap.get(raw.customerId);
+        if (!cust) return;
+
+        const out = calculateSingleOrderOutcome(
+          cust.totalPaid,
+          cust.visits,
+          cust.points,
+          raw.gross,
+          raw.pointsRedeemed
+        );
+
+        cust.totalPaid = out.projectedTotalPaid;
+        cust.visits = out.projectedVisits;
+        cust.points = out.remainingPoints;
+        cust.totalPointsEarned += out.totalEarned;
+        cust.totalPointsRedeemed += out.actualRedeemPts;
+        cust.activeRedeemRate = out.nextRedeemRate;
+
+        const enriched = {
+          ...raw,
+          customerName: cust.name,
+          visitNum: out.projectedVisits,
+          redeemRate: out.redeemRate,
+          redeemDiscountAmount: out.redeemDiscountAmount,
+          pointsBefore: out.priorPoints,
+          ptsLifetime: out.ptsLifetime,
+          ptsCurrent: out.ptsCurrent,
+          ptsVisits: out.ptsVisits,
+          pointsEarned: out.totalEarned,
+          totalAvailablePool: out.totalAvailablePool,
+          maxRedeemableAtTime: out.maxRedeemablePoints,
+          actualPointsRedeemed: out.actualRedeemPts,
+          netPaid: out.netPaid,
+          pointsAfter: out.remainingPoints
+        };
+
+        cust.orders.unshift(enriched);
+        enrichedOrders.unshift(enriched);
+      });
+
+      return {
+        customers: Array.from(customerMap.values()),
+        customerMap,
+        orders: enrichedOrders
+      };
+    }
+
+    function previewNewOrder(customerId, orderDate, orderTime, grossAmount, requestedRedeemPts, excludeOrderId = null) {
+      const targetTs = `${orderDate}T${orderTime}`;
+
+      const priorOrders = [...state.orders]
+        .filter(o => o.id !== excludeOrderId && o.customerId === customerId && `${o.orderDate}T${o.orderTime}` <= targetTs)
+        .sort(compareOrderChronology);
+
+      const laterOrdersCount = state.orders.filter(
+        o => o.id !== excludeOrderId && o.customerId === customerId && `${o.orderDate}T${o.orderTime}` > targetTs
+      ).length;
+
+      let paidAtTime = 0;
+      let visitsAtTime = 0;
+      let pointsAtTime = 0;
+
+      priorOrders.forEach(o => {
+        const step = calculateSingleOrderOutcome(paidAtTime, visitsAtTime, pointsAtTime, o.gross, o.pointsRedeemed);
+        paidAtTime = step.projectedTotalPaid;
+        visitsAtTime = step.projectedVisits;
+        pointsAtTime = step.remainingPoints;
+      });
+
+      const currentOutcome = calculateSingleOrderOutcome(
+        paidAtTime,
+        visitsAtTime,
+        pointsAtTime,
+        grossAmount,
+        requestedRedeemPts
+      );
+
+      return {
+        paidAtTime,
+        visitsAtTime,
+        pointsAtTime,
+        laterOrdersCount,
+        ...currentOutcome,
+        ptsFromLifetime: currentOutcome.ptsLifetime,
+        ptsFromCurrent: currentOutcome.ptsCurrent,
+        ptsFromVisits: currentOutcome.ptsVisits,
+        newPointsTotal: currentOutcome.remainingPoints
+      };
+    }
+
+    // Navigation
+    function switchTab(tabName) {
+      document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      const targetBtn = document.querySelector(`nav button[data-tab="${tabName}"]`);
+      if (targetBtn) targetBtn.classList.add('active');
+      document.getElementById(`view-${tabName}`).classList.add('active');
+      renderAll();
+    }
+
+    document.querySelectorAll('nav button').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    function openOrderForCustomer(customerId) {
+      switchTab('pos');
+      document.getElementById('pos-customer').value = customerId;
+      document.getElementById('pos-redeem').value = 0;
+      renderPOS();
+      document.getElementById('pos-amount').focus();
+    }
+
+    function setNowDateTime() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      const hh = String(now.getHours()).padStart(2, '0');
+      const min = String(now.getMinutes()).padStart(2, '0');
+      document.getElementById('pos-date').value = `${yyyy}-${mm}-${dd}`;
+      document.getElementById('pos-time').value = `${hh}:${min}`;
+      renderPOS();
+    }
+
+    // POS Listeners
+    document.getElementById('pos-customer').addEventListener('change', () => {
+      document.getElementById('pos-redeem').value = 0;
+      renderPOS();
+    });
+
+    ['pos-date', 'pos-time', 'pos-amount', 'pos-ref'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => renderPOS());
+      document.getElementById(id).addEventListener('change', () => renderPOS());
+    });
+
+    document.getElementById('pos-redeem').addEventListener('input', () => {
+      const customerId = document.getElementById('pos-customer').value;
+      const orderDate = document.getElementById('pos-date').value;
+      const orderTime = document.getElementById('pos-time').value;
+      const gross = Math.max(0, parseFloat(document.getElementById('pos-amount').value) || 0);
+      const calc = previewNewOrder(customerId, orderDate, orderTime, gross, 0);
+
+      let val = parseInt(document.getElementById('pos-redeem').value, 10);
+      if (isNaN(val) || val < 0) val = 0;
+      if (val > calc.maxRedeemablePoints) {
+        document.getElementById('pos-redeem').value = calc.maxRedeemablePoints;
+        renderPOS(undefined, val);
+        return;
+      }
+      renderPOS();
+    });
+
+    document.getElementById('pos-redeem').addEventListener('blur', () => {
+      if (document.getElementById('pos-redeem').value === '') {
+        document.getElementById('pos-redeem').value = 0;
+        renderPOS();
+      }
+    });
+
+    document.getElementById('pos-redeem-slider').addEventListener('input', e => {
+      document.getElementById('pos-redeem').value = e.target.value;
+      renderPOS();
+    });
+
+    document.getElementById('btn-set-now').addEventListener('click', setNowDateTime);
+
+    function setRedeemPoints(pts) {
+      const customerId = document.getElementById('pos-customer').value;
+      const orderDate = document.getElementById('pos-date').value;
+      const orderTime = document.getElementById('pos-time').value;
+      const gross = Math.max(0, parseFloat(document.getElementById('pos-amount').value) || 0);
+      const calc = previewNewOrder(customerId, orderDate, orderTime, gross, 0);
+      const clamped = Math.min(Math.max(0, Math.floor(pts)), calc.maxRedeemablePoints);
+      document.getElementById('pos-redeem').value = clamped;
+      renderPOS();
+    }
+
+    document.getElementById('btn-complete-tx').addEventListener('click', () => {
+      const customerId = document.getElementById('pos-customer').value;
+      const orderDate = document.getElementById('pos-date').value;
+      const orderTime = document.getElementById('pos-time').value;
+      const gross = parseFloat(document.getElementById('pos-amount').value);
+      const requestedRedeem = parseInt(document.getElementById('pos-redeem').value, 10) || 0;
+      const ref = document.getElementById('pos-ref').value.trim() || `ORD-${1000 + state.orders.length + 1}`;
+
+      if (!customerId) return alert('Please select a customer.');
+      if (!orderDate || !orderTime) return alert('Please select both Order Date and Order Time.');
+      if (isNaN(gross) || gross <= 0) return alert('Enter a valid order amount greater than 0.');
+
+      const preview = previewNewOrder(customerId, orderDate, orderTime, gross, requestedRedeem);
+
+      if (requestedRedeem > preview.totalAvailablePool) {
+        return alert(`Total available points (Prior ${preview.pointsAtTime} + Current Order ${preview.totalEarned} = ${preview.totalAvailablePool} pts) is less than ${requestedRedeem} pts.`);
+      }
+
+      state.orders.push({
+        id: 'tx_' + Date.now(),
+        customerId,
+        orderDate,
+        orderTime,
+        gross,
+        pointsRedeemed: preview.actualRedeemPts,
+        ref
+      });
+
+      expandedCustomerIds.add(customerId);
+      document.getElementById('pos-ref').value = '';
+      document.getElementById('pos-redeem').value = 0;
+      saveState();
+      renderAll();
+      showToast(`Order ${ref} saved • Net $${preview.netPaid.toFixed(2)} • ${preview.remainingPoints} pts remaining!`);
+    });
+
+    // Global KPIs
+    function renderKPIs(derived) {
+      const totalGross = derived.orders.reduce((s, o) => s + o.gross, 0);
+      const totalNet = derived.orders.reduce((s, o) => s + o.netPaid, 0);
+      const totalSaved = +(totalGross - totalNet).toFixed(2);
+      const totalPoints = derived.customers.reduce((s, c) => s + c.points, 0);
+
+      document.getElementById('global-kpis').innerHTML = `
+        <div class="kpi-card">
+          <div class="k-label">Registered Customers</div>
+          <div class="k-val" style="color: var(--primary);">${derived.customers.length}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="k-label">Total Orders Logged</div>
+          <div class="k-val">${derived.orders.length}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="k-label">Net Revenue Paid</div>
+          <div class="k-val" style="color: var(--accent);">$${totalNet.toFixed(2)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="k-label">Points Redemption Discounts</div>
+          <div class="k-val" style="color: var(--purple);">$${totalSaved.toFixed(2)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="k-label">Active Points Balance</div>
+          <div class="k-val" style="color: var(--warning);">${totalPoints.toLocaleString()} pts</div>
+        </div>
+      `;
+    }
+
+    // Render POS
+    function renderPOS(derived = computeDerivedData(), attemptedOverMax = null) {
+      const sel = document.getElementById('pos-customer');
+      const currentVal = sel.value;
+      sel.innerHTML = derived.customers
+        .map(c => `<option value="${c.id}">${c.name} (${c.points} pts — Rate: ${c.activeRedeemRate} pts/$1)</option>`)
+        .join('');
+
+      if (currentVal && derived.customerMap.has(currentVal)) {
+        sel.value = currentVal;
+      } else if (derived.customers.length > 0) {
+        sel.value = derived.customers[0].id;
+      }
+
+      const cust = derived.customerMap.get(sel.value);
+      if (!cust) return;
+
+      document.getElementById('pos-ref').placeholder = `e.g., ORD-${1000 + state.orders.length + 1}`;
+
+      const orderDate = document.getElementById('pos-date').value;
+      const orderTime = document.getElementById('pos-time').value;
+      const gross = Math.max(0, parseFloat(document.getElementById('pos-amount').value) || 0);
+      const rawInputVal = Math.max(0, parseInt(document.getElementById('pos-redeem').value, 10) || 0);
+      const calc = previewNewOrder(cust.id, orderDate, orderTime, gross, rawInputVal);
+
+      const redeemInput = document.getElementById('pos-redeem');
+      redeemInput.max = calc.maxRedeemablePoints;
+      redeemInput.disabled = calc.maxRedeemablePoints === 0;
+      if (rawInputVal > calc.maxRedeemablePoints) {
+        redeemInput.value = calc.maxRedeemablePoints;
+      }
+
+      // 1. Prior Customer Standing Cards
+      const isBackdated = calc.laterOrdersCount > 0;
+      document.getElementById('pos-customer-stats').innerHTML = `
+        <div class="stat-box">
+          <div class="label">${isBackdated ? 'Prior Paid (At Date)' : 'Lifetime Net Paid'}</div>
+          <div class="value">$${calc.paidAtTime.toFixed(2)}</div>
+          <div class="sub-note">Before this order</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">${isBackdated ? 'Prior Visits (At Date)' : 'Completed Visits'}</div>
+          <div class="value" style="color: var(--primary);">${calc.visitsAtTime}</div>
+          <div class="sub-note">This will be Visit #${calc.projectedVisits}</div>
+        </div>
+        <div class="stat-box">
+          <div class="label">${isBackdated ? 'Prior Pts (At Date)' : 'Prior Remaining Pts'}</div>
+          <div class="value" style="color: var(--warning);">${calc.pointsAtTime} pts</div>
+          <div class="sub-note">+${calc.totalEarned} pts earned on this order</div>
+        </div>
+      `;
+
+      // 2. Interactive Point Redemption Controls
+      document.getElementById('pos-rate-pill').textContent = `Rate: ${calc.redeemRate} pts = $1.00`;
+      document.getElementById('pos-redeem-cash').textContent = `= -$${calc.redeemDiscountAmount.toFixed(2)} off`;
+
+      document.getElementById('pos-pool-strip').innerHTML = `
+        <div class="pool-item">
+          <div class="pl">Total Available Pool</div>
+          <div class="pv" style="color: var(--primary);">${calc.totalAvailablePool} pts</div>
+          <div style="font-size:0.68rem; color:var(--muted);">${calc.pointsAtTime} prior + ${calc.totalEarned} current</div>
+        </div>
+        <div class="pool-item">
+          <div class="pl">Points Used</div>
+          <div class="pv" style="color: var(--purple);">${calc.actualRedeemPts} pts</div>
+          <div style="font-size:0.68rem; color:var(--muted);">Max usable: ${calc.maxRedeemablePoints} pts</div>
+        </div>
+        <div class="pool-item">
+          <div class="pl">Remaining Balance</div>
+          <div class="pv" style="color: var(--accent);">${calc.remainingPoints} pts</div>
+          <div style="font-size:0.68rem; color:var(--muted);">Worth $${(calc.remainingPoints / calc.nextRedeemRate).toFixed(2)}</div>
+        </div>
+      `;
+
+      const slider = document.getElementById('pos-redeem-slider');
+      slider.max = calc.maxRedeemablePoints;
+      slider.value = calc.actualRedeemPts;
+      slider.disabled = calc.maxRedeemablePoints === 0;
+      document.getElementById('pos-slider-max-lbl').textContent = `${calc.maxRedeemablePoints} max`;
+
+      const p25 = Math.floor(calc.maxRedeemablePoints * 0.25);
+      const p50 = Math.floor(calc.maxRedeemablePoints * 0.50);
+      const pMax = calc.maxRedeemablePoints;
+      const activePts = calc.actualRedeemPts;
+
+      document.getElementById('pos-redeem-presets').innerHTML = `
+        <button type="button" class="preset-chip ${activePts === 0 ? 'active' : ''}" onclick="setRedeemPoints(0)">
+          0 pts ($0.00)
+        </button>
+        <button type="button" class="preset-chip ${p25 > 0 && activePts === p25 ? 'active' : ''}" ${p25 === 0 ? 'disabled' : ''} onclick="setRedeemPoints(${p25})">
+          25% (${p25} pts = -$${(p25 / calc.redeemRate).toFixed(2)})
+        </button>
+        <button type="button" class="preset-chip ${p50 > 0 && activePts === p50 ? 'active' : ''}" ${p50 === 0 ? 'disabled' : ''} onclick="setRedeemPoints(${p50})">
+          50% (${p50} pts = -$${(p50 / calc.redeemRate).toFixed(2)})
+        </button>
+        <button type="button" class="preset-chip ${pMax > 0 && activePts === pMax ? 'active' : ''}" ${pMax === 0 ? 'disabled' : ''} onclick="setRedeemPoints(${pMax})">
+          Max Allowed (${pMax} pts = -$${(pMax / calc.redeemRate).toFixed(2)})
+        </button>
+      `;
+
+      const limitReason = calc.totalAvailablePool === 0
+        ? '0 points available (0 prior + 0 earned)'
+        : calc.maxBillPts < calc.totalAvailablePool
+          ? `Capped at ${pMax} pts by gross bill ($${calc.grossAmount.toFixed(2)})`
+          : `Capped at customer's total point pool (${calc.pointsAtTime} prior + ${calc.totalEarned} current = ${pMax} pts)`;
+
+      document.getElementById('pos-redeem-meta').innerHTML = `
+        <span>${limitReason}</span>
+        <span>Remaining after order: <strong>${calc.remainingPoints} pts</strong></span>
+      `;
+
+      const warnEl = document.getElementById('pos-redeem-warning');
+      const overVal = attemptedOverMax !== null ? attemptedOverMax : (rawInputVal > calc.maxRedeemablePoints ? rawInputVal : null);
+      if (overVal !== null && overVal > calc.maxRedeemablePoints) {
+        warnEl.innerHTML = `
+          <div class="field-hint">
+            <span>Cannot redeem ${overVal} pts — exceeds available ceiling (${calc.maxRedeemablePoints} pts from ${calc.totalAvailablePool} total pool / $${calc.grossAmount.toFixed(2)} gross). Clamped.</span>
+          </div>
+        `;
+      } else {
+        warnEl.innerHTML = '';
+      }
+
+      // 3. Backdate Notice & Live Calculation Preview
+      const noticeEl = document.getElementById('pos-backdate-notice');
+      if (isBackdated) {
+        noticeEl.innerHTML = `
+          <div class="notice-banner">
+            <strong>Backdated Order Detected:</strong> There ${calc.laterOrdersCount === 1 ? 'is 1 order' : `are ${calc.laterOrdersCount} orders`} after <strong>${orderDate} ${orderTime}</strong>. Evaluated against customer's historical standing (${calc.pointsAtTime} prior pts) with automatic replay of subsequent orders.
+          </div>
+        `;
+      } else {
+        noticeEl.innerHTML = '';
+      }
+
+      document.getElementById('pos-preview').innerHTML = `
+        <div class="breakdown-section-title">
+          <span>1. Order Bill & Loyalty Redemption</span>
+          <span class="badge purple" style="font-size:0.68rem;">Redemption-Only Discount</span>
+        </div>
+        <div class="breakdown-row">
+          <span>Order Gross Amount</span>
+          <strong>$${calc.grossAmount.toFixed(2)}</strong>
+        </div>
+        <div class="breakdown-row">
+          <div>
+            <span>Points Redemption Discount</span>
+            <span class="row-sub">${calc.actualRedeemPts} pts redeemed @ ${calc.redeemRate} pts = $1.00 (${calc.redeemRateSource})</span>
+          </div>
+          <span style="color: var(--purple); font-weight: 600;">-$${calc.redeemDiscountAmount.toFixed(2)}</span>
+        </div>
+        <div class="breakdown-row total-row">
+          <span>Net Payable Amount</span>
+          <span style="color: var(--accent);">$${calc.netPaid.toFixed(2)}</span>
+        </div>
+
+        <div class="breakdown-section-title">
+          <span>2. Loyalty Points Statement</span>
+        </div>
+        <div class="breakdown-row">
+          <span>Prior Remaining Points</span>
+          <span>${calc.pointsAtTime} pts</span>
+        </div>
+        <div class="breakdown-row">
+          <div>
+            <span>Basis 1 — New Lifetime Paid ($${calc.projectedTotalPaid.toFixed(2)})</span>
+            <span class="row-sub">Prior $${calc.paidAtTime.toFixed(2)} + Net Paid $${calc.netPaid.toFixed(2)}</span>
+          </div>
+          <span class="badge">+${calc.ptsFromLifetime} pts</span>
+        </div>
+        <div class="breakdown-row">
+          <div>
+            <span>Basis 2 — Current Order Net Payable ($${calc.netPaid.toFixed(2)})</span>
+            <span class="row-sub">Gross $${calc.grossAmount.toFixed(2)} minus $${calc.redeemDiscountAmount.toFixed(2)} Points Redeemed</span>
+          </div>
+          <span class="badge">+${calc.ptsFromCurrent} pts</span>
+        </div>
+        <div class="breakdown-row">
+          <span>Basis 3 — Visit Milestone (Visit #${calc.projectedVisits})</span>
+          <span class="badge">+${calc.ptsFromVisits} pts</span>
+        </div>
+        <div class="breakdown-row">
+          <span>Total Available Points Pool (Prior + Earned)</span>
+          <strong style="color: var(--primary);">${calc.totalAvailablePool} pts</strong>
+        </div>
+        <div class="breakdown-row">
+          <span>Points Used on This Order</span>
+          <span class="badge purple">${calc.actualRedeemPts} pts</span>
+        </div>
+        <div class="breakdown-row total-row">
+          <span>Remaining Points Balance</span>
+          <span style="color: var(--accent);">${calc.remainingPoints} pts (Next Rate: ${calc.nextRedeemRate} pts/$1)</span>
+        </div>
+      `;
+    }
+
+    // Customers Directory (Add, Edit & Delete)
+    document.getElementById('form-add-customer').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('cust-name').value.trim();
+      const contact = document.getElementById('cust-contact').value.trim();
+      if (!name) return;
+
+      const newId = 'c_' + Date.now();
+      state.customers.push({ id: newId, name, contact });
+      expandedCustomerIds.add(newId);
+      e.target.reset();
+      saveState();
+      renderAll();
+      showToast(`Customer "${name}" registered.`);
+    });
+
+    function openEditCustomerModal(customerId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      document.getElementById('edit-cust-id').value = cust.id;
+      document.getElementById('edit-cust-fullname').value = cust.name;
+      document.getElementById('edit-cust-contact').value = cust.contact;
+      document.getElementById('edit-customer-modal').classList.add('open');
+    }
+
+    function closeEditCustomerModal() {
+      document.getElementById('edit-customer-modal').classList.remove('open');
+    }
+
+    document.getElementById('form-edit-customer').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = document.getElementById('edit-cust-id').value;
+      const name = document.getElementById('edit-cust-fullname').value.trim();
+      const contact = document.getElementById('edit-cust-contact').value.trim();
+      if (!name || !contact) return alert('Please enter both customer name and email/phone.');
+
+      const cust = state.customers.find(c => c.id === id);
+      if (!cust) return;
+      cust.name = name;
+      cust.contact = contact;
+
+      closeEditCustomerModal();
+      saveState();
+      renderAll();
+      showToast(`Customer "${name}" updated.`);
+    });
+
+    document.getElementById('cust-search').addEventListener('input', () => renderCustomers());
+    document.getElementById('cust-rate-filter').addEventListener('change', () => renderCustomers());
+    document.getElementById('btn-toggle-all-orders').addEventListener('click', () => {
+      if (expandedCustomerIds.size === state.customers.length) {
+        expandedCustomerIds.clear();
+      } else {
+        state.customers.forEach(c => expandedCustomerIds.add(c.id));
+      }
+      renderCustomers();
+    });
+
+    function toggleCustomerOrders(customerId) {
+      if (expandedCustomerIds.has(customerId)) {
+        expandedCustomerIds.delete(customerId);
+      } else {
+        expandedCustomerIds.add(customerId);
+      }
+      renderCustomers();
+    }
+
+    function deleteCustomer(id) {
+      if (state.customers.length <= 1) return alert('At least one customer must remain.');
+      if (!confirm('Delete this customer and all of their recorded orders?')) return;
+      state.customers = state.customers.filter(c => c.id !== id);
+      state.orders = state.orders.filter(o => o.customerId !== id);
+      expandedCustomerIds.delete(id);
+      saveState();
+      renderAll();
+      showToast('Customer and associated orders deleted.');
+    }
+
+    function renderCustomers(derived = computeDerivedData()) {
+      const rateSelect = document.getElementById('cust-rate-filter');
+      const prevFilter = rateSelect.value;
+
+      const uniqueRates = Array.from(new Set([
+        ...state.rules.lifetime.map(r => r.redeemRate),
+        ...state.rules.current.map(r => r.redeemRate),
+        ...state.rules.visits.map(r => r.redeemRate)
+      ])).sort((a, b) => a - b);
+
+      rateSelect.innerHTML = `<option value="all">All Redemption Rates</option>` +
+        uniqueRates.map(r => `<option value="${r}">${r} pts = $1.00 Rate</option>`).join('');
+      if ([...rateSelect.options].some(o => o.value === prevFilter)) rateSelect.value = prevFilter;
+
+      const query = document.getElementById('cust-search').value.trim().toLowerCase();
+      const rateFilter = rateSelect.value;
+
+      const filteredCustomers = derived.customers.filter(c => {
+        const matchesSearch = !query || c.name.toLowerCase().includes(query) || c.contact.toLowerCase().includes(query);
+        const matchesRate = rateFilter === 'all' || String(c.activeRedeemRate) === rateFilter;
+        return matchesSearch && matchesRate;
+      });
+
+      const tbody = document.getElementById('customers-table-body');
+      if (filteredCustomers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding: 20px;">No matching customers found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredCustomers.map(c => {
+        const isExpanded = expandedCustomerIds.has(c.id);
+        const nextMilestone = getNextRateMilestone(c.totalPaid, c.visits);
+        let progressHTML = `<div class="progress-meta"><span>Best Redemption Rate Unlocked</span><span>100%</span></div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:100%"></div></div>`;
+
+        if (nextMilestone) {
+          progressHTML = `
+            <div class="progress-meta">
+              <span>${nextMilestone.label}</span>
+              <span>${nextMilestone.pct}%</span>
+            </div>
+            <div class="progress-wrap"><div class="progress-fill" style="width:${nextMilestone.pct}%"></div></div>
+          `;
+        }
+
+        const cashValue = (c.points / c.activeRedeemRate).toFixed(2);
+
+        const mainRow = `
+          <tr>
+            <td>
+              <strong>${c.name}</strong><br>
+              <small style="color:var(--muted)">${c.contact}</small>
+            </td>
+            <td><strong>$${c.totalPaid.toFixed(2)}</strong></td>
+            <td>${c.visits}</td>
+            <td style="min-width: 220px;">
+              <span class="badge amber">${c.points} pts ($${cashValue} value)</span>
+              ${progressHTML}
+            </td>
+            <td>
+              <span class="badge purple">${c.activeRedeemRate} pts = $1.00</span><br>
+              <small style="color:var(--muted)">$${(1 / c.activeRedeemRate).toFixed(3)} per pt</small>
+            </td>
+            <td>
+              <div class="action-group">
+                <button class="btn btn-secondary btn-sm" onclick="toggleCustomerOrders('${c.id}')">
+                  ${isExpanded ? 'Hide Orders' : 'View Orders'} (${c.orders.length})
+                </button>
+                <button class="btn btn-primary btn-sm" onclick="openOrderForCustomer('${c.id}')">
+                  + Log Order
+                </button>
+                <button class="btn btn-warning btn-sm" onclick="openEditCustomerModal('${c.id}')">
+                  Edit Customer
+                </button>
+                <button class="btn btn-purple btn-sm" onclick="openStatementModal('${c.id}')">
+                  Statement
+                </button>
+                <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c.id}')">Remove</button>
+              </div>
+            </td>
+          </tr>
+        `;
+
+        if (!isExpanded) return mainRow;
+
+        const ordersTable = c.orders.length === 0
+          ? `<p style="color: var(--muted); font-size: 0.84rem; padding: 6px 0;">No individual orders logged for ${c.name} yet.</p>`
+          : `
+            <table class="sub-table">
+              <thead>
+                <tr>
+                  <th>Order Date & Time</th>
+                  <th>Ref</th>
+                  <th>Visit #</th>
+                  <th>Gross</th>
+                  <th>Points Redeemed Discount</th>
+                  <th>Net Paid</th>
+                  <th>Points (Earned / Used / Rem)</th>
+                  <th>Admin Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${c.orders.map(tx => `
+                  <tr>
+                    <td><strong>${tx.orderDate}</strong> at ${tx.orderTime}</td>
+                    <td><span class="badge">${tx.ref}</span></td>
+                    <td>#${tx.visitNum}</td>
+                    <td>$${tx.gross.toFixed(2)}</td>
+                    <td>
+                      ${tx.actualPointsRedeemed > 0
+                        ? `<span style="color:#d8b4fe;">Used ${tx.actualPointsRedeemed} pts @ ${tx.redeemRate} pts/$1: -$${tx.redeemDiscountAmount.toFixed(2)}</span>`
+                        : `<span style="color:var(--muted);">$0.00 (0 pts used)</span>`}
+                    </td>
+                    <td><strong>$${tx.netPaid.toFixed(2)}</strong></td>
+                    <td>
+                      <span class="badge green">+${tx.pointsEarned}</span>
+                      ${tx.actualPointsRedeemed > 0 ? `<span class="badge purple">Used: ${tx.actualPointsRedeemed}</span>` : ''}
+                      <span class="badge amber">Rem: ${tx.pointsAfter}</span>
+                      <br><small style="color:var(--muted);">(Pool: ${tx.pointsBefore}+${tx.pointsEarned}=${tx.totalAvailablePool})</small>
+                    </td>
+                    <td>
+                      <div class="action-group">
+                        <button class="btn btn-warning btn-sm" onclick="openEditModal('${tx.id}')">Edit</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteOrder('${tx.id}')">Delete</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          `;
+
+        const drawerRow = `
+          <tr class="orders-drawer-row">
+            <td colspan="6">
+              <div class="drawer-box">
+                <div class="drawer-header">
+                  <h4>Individual Orders for ${c.name} (${c.orders.length} total • Lifetime Paid: $${c.totalPaid.toFixed(2)})</h4>
+                  <div class="action-group">
+                    <button class="btn btn-purple btn-sm" onclick="openStatementModal('${c.id}')">Print Statement</button>
+                    <button class="btn btn-accent btn-sm" onclick="openOrderForCustomer('${c.id}')">+ Add Order</button>
+                  </div>
+                </div>
+                <div class="table-wrap">${ordersTable}</div>
+              </div>
+            </td>
+          </tr>
+        `;
+
+        return mainRow + drawerRow;
+      }).join('');
+    }
+
+    // Printable Customer Loyalty Statement Modal
+    function openStatementModal(customerId) {
+      const derived = computeDerivedData();
+      const cust = derived.customerMap.get(customerId);
+      if (!cust) return;
+
+      const rate = cust.activeRedeemRate;
+      const redeemableCashValue = (cust.points / rate).toFixed(2);
+      const todayStr = new Date().toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+
+      const rowsHTML = cust.orders.length === 0
+        ? `<tr><td colspan="7" style="text-align:center; padding: 16px; color: #64748b;">No orders recorded yet.</td></tr>`
+        : [...cust.orders].reverse().map(tx => `
+            <tr>
+              <td>${tx.orderDate} ${tx.orderTime}</td>
+              <td>${tx.ref} (#${tx.visitNum})</td>
+              <td>$${tx.gross.toFixed(2)}</td>
+              <td>-$${tx.redeemDiscountAmount.toFixed(2)}</td>
+              <td><strong>$${tx.netPaid.toFixed(2)}</strong></td>
+              <td>+${tx.pointsEarned} / Used ${tx.actualPointsRedeemed}</td>
+              <td><strong>${tx.pointsAfter} pts</strong></td>
+            </tr>
+          `).join('');
+
+      document.getElementById('statement-content').innerHTML = `
+        <div class="statement-paper">
+          <div class="stmt-top">
+            <div>
+              <h2>LoyaltyPulse Member Statement</h2>
+              <p><strong>${cust.name}</strong> • ${cust.contact}</p>
+            </div>
+            <div class="stmt-meta">
+              <div><strong>Statement Date:</strong> ${todayStr}</div>
+              <div><strong>Active Redeem Rate:</strong> ${rate} pts = $1.00</div>
+              <div><strong>Redeemable Value:</strong> $${redeemableCashValue}</div>
+            </div>
+          </div>
+
+          <div class="stmt-kpis">
+            <div class="stmt-kpi">
+              <div class="sl">Total Paid Till Date</div>
+              <div class="sv">$${cust.totalPaid.toFixed(2)}</div>
+            </div>
+            <div class="stmt-kpi">
+              <div class="sl">Total Visits</div>
+              <div class="sv">${cust.visits}</div>
+            </div>
+            <div class="stmt-kpi">
+              <div class="sl">Remaining Points</div>
+              <div class="sv">${cust.points} pts</div>
+            </div>
+            <div class="stmt-kpi">
+              <div class="sl">Redeemable Value</div>
+              <div class="sv">$${redeemableCashValue}</div>
+            </div>
+          </div>
+
+          <table class="stmt-table">
+            <thead>
+              <tr>
+                <th>Date & Time</th>
+                <th>Order Ref / Visit</th>
+                <th>Gross Bill</th>
+                <th>Points Redeemed ($)</th>
+                <th>Net Paid</th>
+                <th>Points (Earned / Used)</th>
+                <th>Remaining Balance</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHTML}</tbody>
+          </table>
+
+          <div class="stmt-footer">
+            <span>Lifetime Points Earned: ${cust.totalPointsEarned} pts • Used: ${cust.totalPointsRedeemed} pts</span>
+            <span>Generated by LoyaltyPulse Redemption Engine</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('statement-modal').classList.add('open');
+    }
+
+    function closeStatementModal() {
+      document.getElementById('statement-modal').classList.remove('open');
+    }
+
+    // Edit & Delete Orders
+    function updateEditOrderRedeemCeiling() {
+      const txId = document.getElementById('edit-tx-id').value;
+      const tx = state.orders.find(o => o.id === txId);
+      if (!tx) return;
+
+      const orderDate = document.getElementById('edit-date').value;
+      const orderTime = document.getElementById('edit-time').value;
+      const gross = Math.max(0, parseFloat(document.getElementById('edit-amount').value) || 0);
+      const calc = previewNewOrder(tx.customerId, orderDate, orderTime, gross, 0, tx.id);
+
+      const editRedeemEl = document.getElementById('edit-redeem');
+      editRedeemEl.max = calc.maxRedeemablePoints;
+      document.getElementById('lbl-edit-redeem').textContent = `Points Redeemed (Max: ${calc.maxRedeemablePoints})`;
+      document.getElementById('edit-redeem-hint').textContent =
+        `Available pool: ${calc.pointsAtTime} prior + ${calc.totalEarned} current order = ${calc.totalAvailablePool} pts (max redeemable on gross $${calc.grossAmount.toFixed(2)}: ${calc.maxRedeemablePoints} pts).`;
+    }
+
+    ['edit-date', 'edit-time', 'edit-amount'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateEditOrderRedeemCeiling);
+      document.getElementById(id).addEventListener('change', updateEditOrderRedeemCeiling);
+    });
+
+    function openEditModal(txId) {
+      const tx = state.orders.find(o => o.id === txId);
+      if (!tx) return;
+      const cust = state.customers.find(c => c.id === tx.customerId);
+
+      document.getElementById('edit-tx-id').value = tx.id;
+      document.getElementById('edit-cust-name').value = cust ? cust.name : 'Unknown';
+      document.getElementById('edit-date').value = tx.orderDate;
+      document.getElementById('edit-time').value = tx.orderTime;
+      document.getElementById('edit-amount').value = tx.gross;
+      document.getElementById('edit-redeem').value = tx.pointsRedeemed || 0;
+      document.getElementById('edit-ref').value = tx.ref;
+
+      updateEditOrderRedeemCeiling();
+      document.getElementById('edit-modal').classList.add('open');
+    }
+
+    function closeEditModal() {
+      document.getElementById('edit-modal').classList.remove('open');
+    }
+
+    document.getElementById('form-edit-order').addEventListener('submit', e => {
+      e.preventDefault();
+      const txId = document.getElementById('edit-tx-id').value;
+      const tx = state.orders.find(o => o.id === txId);
+      if (!tx) return;
+
+      const orderDate = document.getElementById('edit-date').value;
+      const orderTime = document.getElementById('edit-time').value;
+      const gross = parseFloat(document.getElementById('edit-amount').value);
+      if (isNaN(gross) || gross <= 0) return alert('Enter a valid amount.');
+
+      const requestedRedeem = Math.max(0, parseInt(document.getElementById('edit-redeem').value, 10) || 0);
+      const calc = previewNewOrder(tx.customerId, orderDate, orderTime, gross, requestedRedeem, tx.id);
+
+      if (requestedRedeem > calc.totalAvailablePool) {
+        return alert(`Total available points (Prior ${calc.pointsAtTime} + Current ${calc.totalEarned} = ${calc.totalAvailablePool} pts) is less than ${requestedRedeem} pts.`);
+      }
+
+      tx.orderDate = orderDate;
+      tx.orderTime = orderTime;
+      tx.gross = gross;
+      tx.pointsRedeemed = calc.actualRedeemPts;
+      tx.ref = document.getElementById('edit-ref').value.trim() || tx.ref;
+
+      closeEditModal();
+      saveState();
+      renderAll();
+      showToast('Order updated & customer history recalculated.');
+    });
+
+    function deleteOrder(txId) {
+      const tx = state.orders.find(o => o.id === txId);
+      if (!tx) return;
+      if (!confirm(`Delete order ${tx.ref} ($${tx.gross.toFixed(2)} on ${tx.orderDate}) and recalculate customer loyalty?`)) return;
+
+      state.orders = state.orders.filter(o => o.id !== txId);
+      saveState();
+      renderAll();
+      showToast('Order deleted & loyalty balances recalculated.');
+    }
+
+    // Master Order Ledger with Filtering
+    ['ledger-search', 'ledger-cust-filter', 'ledger-date-from', 'ledger-date-to'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => renderLedger());
+      document.getElementById(id).addEventListener('change', () => renderLedger());
+    });
+
+    document.getElementById('btn-ledger-clear').addEventListener('click', () => {
+      document.getElementById('ledger-search').value = '';
+      document.getElementById('ledger-cust-filter').value = 'all';
+      document.getElementById('ledger-date-from').value = '';
+      document.getElementById('ledger-date-to').value = '';
+      renderLedger();
+    });
+
+    function renderLedger(derived = computeDerivedData()) {
+      const custFilterEl = document.getElementById('ledger-cust-filter');
+      const prevCust = custFilterEl.value;
+      custFilterEl.innerHTML = `<option value="all">All Customers (${derived.customers.length})</option>` +
+        derived.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      if ([...custFilterEl.options].some(o => o.value === prevCust)) {
+        custFilterEl.value = prevCust;
+      }
+
+      const query = document.getElementById('ledger-search').value.trim().toLowerCase();
+      const selectedCustId = custFilterEl.value;
+      const dateFrom = document.getElementById('ledger-date-from').value;
+      const dateTo = document.getElementById('ledger-date-to').value;
+
+      const filteredOrders = derived.orders.filter(tx => {
+        const matchesCust = selectedCustId === 'all' || tx.customerId === selectedCustId;
+        const matchesFrom = !dateFrom || tx.orderDate >= dateFrom;
+        const matchesTo = !dateTo || tx.orderDate <= dateTo;
+        const matchesQuery =
+          !query ||
+          tx.ref.toLowerCase().includes(query) ||
+          tx.customerName.toLowerCase().includes(query) ||
+          `#${tx.visitNum}`.includes(query);
+        return matchesCust && matchesFrom && matchesTo && matchesQuery;
+      });
+
+      const sumGross = filteredOrders.reduce((s, o) => s + o.gross, 0);
+      const sumNet = filteredOrders.reduce((s, o) => s + o.netPaid, 0);
+      const sumEarned = filteredOrders.reduce((s, o) => s + o.pointsEarned, 0);
+      const sumRedeemed = filteredOrders.reduce((s, o) => s + o.actualPointsRedeemed, 0);
+
+      document.getElementById('ledger-summary-strip').innerHTML = `
+        <div class="metrics">
+          <span>Showing <strong>${filteredOrders.length}</strong> of ${derived.orders.length} orders</span>
+          <span>Gross: <strong>$${sumGross.toFixed(2)}</strong></span>
+          <span>Net Paid: <strong style="color:var(--accent);">$${sumNet.toFixed(2)}</strong></span>
+          <span>Points: <strong style="color:var(--accent);">+${sumEarned}</strong> earned / <strong style="color:#d8b4fe;">${sumRedeemed}</strong> used</span>
+        </div>
+      `;
+
+      const tbody = document.getElementById('ledger-table-body');
+      if (filteredOrders.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:var(--muted); padding: 22px;">No orders match the active filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredOrders.map(tx => `
+        <tr>
+          <td><strong>${tx.orderDate}</strong><br><small style="color:var(--muted)">${tx.orderTime}</small></td>
+          <td><strong>${tx.customerName}</strong></td>
+          <td><span class="badge">${tx.ref}</span><br><small style="color:var(--muted)">Visit #${tx.visitNum}</small></td>
+          <td>$${tx.gross.toFixed(2)}</td>
+          <td>
+            ${tx.actualPointsRedeemed > 0
+              ? `<span style="color:#d8b4fe;">Used ${tx.actualPointsRedeemed} pts @ ${tx.redeemRate} pts/$1: -$${tx.redeemDiscountAmount.toFixed(2)}</span>`
+              : `<span style="color:var(--muted);">$0.00 (0 pts used)</span>`}
+          </td>
+          <td><strong>$${tx.netPaid.toFixed(2)}</strong></td>
+          <td>
+            <span class="badge green">+${tx.pointsEarned}</span>
+            ${tx.actualPointsRedeemed > 0 ? `<span class="badge purple">Used: ${tx.actualPointsRedeemed}</span>` : ''}
+            <span class="badge amber">Rem: ${tx.pointsAfter}</span>
+            <br><small style="color:var(--muted)">Paid:+${tx.ptsLifetime} Ord:+${tx.ptsCurrent} Vis:+${tx.ptsVisits}</small>
+          </td>
+          <td>
+            <div class="action-group">
+              <button class="btn btn-warning btn-sm" onclick="openEditModal('${tx.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteOrder('${tx.id}')">Delete</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    // Unified 3-Basis Rules Configuration (Add, Edit & Remove)
+    function addUnifiedThreshold(category) {
+      const map = {
+        lifetime: ['in-life-min', 'in-life-pts', 'in-life-rate'],
+        current: ['in-curr-min', 'in-curr-pts', 'in-curr-rate'],
+        visits: ['in-vis-min', 'in-vis-pts', 'in-vis-rate']
+      };
+      const [minId, ptsId, rateId] = map[category];
+
+      const min = parseFloat(document.getElementById(minId).value);
+      const points = parseFloat(document.getElementById(ptsId).value);
+      const redeemRate = parseFloat(document.getElementById(rateId).value);
+
+      if (isNaN(min) || min < 0 || isNaN(points) || points < 0 || isNaN(redeemRate) || redeemRate < 1) {
+        return alert('Please enter valid numbers: Min >= 0, Points >= 0, and Redeem Rate >= 1 pt/$1.');
+      }
+
+      state.rules[category] = state.rules[category].filter(r => r.min !== min);
+      state.rules[category].push({ min, points, redeemRate });
+      state.rules[category].sort((a, b) => a.min - b.min);
+
+      [minId, ptsId, rateId].forEach(id => { document.getElementById(id).value = ''; });
+      saveState();
+      renderAll();
+      showToast('Unified threshold added & all customer orders recalculated.');
+    }
+
+    function openEditRuleModal(category, minVal) {
+      const rule = state.rules[category].find(r => r.min === minVal);
+      if (!rule) return;
+
+      const metaMap = {
+        lifetime: ['Edit Basis 1: Total Paid Till Date Rule', 'Min Paid Till Date ($)'],
+        current: ['Edit Basis 2: Current Order Amount Rule', 'Min Net Order ($)'],
+        visits: ['Edit Basis 3: Number of Visits Rule', 'Min Visit Count']
+      };
+
+      document.getElementById('edit-rule-title').textContent = metaMap[category][0];
+      document.getElementById('lbl-edit-rule-min').textContent = metaMap[category][1];
+      document.getElementById('edit-rule-cat').value = category;
+      document.getElementById('edit-rule-orig-min').value = rule.min;
+
+      document.getElementById('edit-rule-min').value = rule.min;
+      document.getElementById('edit-rule-pts').value = rule.points;
+      document.getElementById('edit-rule-rate').value = rule.redeemRate;
+
+      document.getElementById('edit-rule-modal').classList.add('open');
+    }
+
+    function closeEditRuleModal() {
+      document.getElementById('edit-rule-modal').classList.remove('open');
+    }
+
+    document.getElementById('form-edit-rule').addEventListener('submit', e => {
+      e.preventDefault();
+      const category = document.getElementById('edit-rule-cat').value;
+      const origMin = parseFloat(document.getElementById('edit-rule-orig-min').value);
+
+      const min = parseFloat(document.getElementById('edit-rule-min').value);
+      const points = parseFloat(document.getElementById('edit-rule-pts').value);
+      const redeemRate = parseFloat(document.getElementById('edit-rule-rate').value);
+
+      if (isNaN(min) || min < 0 || isNaN(points) || points < 0 || isNaN(redeemRate) || redeemRate < 1) {
+        return alert('Please enter valid numbers: Min >= 0, Points >= 0, and Redeem Rate >= 1 pt/$1.');
+      }
+
+      state.rules[category] = state.rules[category].filter(r => r.min !== origMin && r.min !== min);
+      state.rules[category].push({ min, points, redeemRate });
+      state.rules[category].sort((a, b) => a.min - b.min);
+
+      closeEditRuleModal();
+      saveState();
+      renderAll();
+      showToast('Threshold rule updated & all historical orders recalculated.');
+    });
+
+    function removeThreshold(category, min) {
+      state.rules[category] = state.rules[category].filter(r => r.min !== min);
+      saveState();
+      renderAll();
+      showToast('Threshold removed & balances recalculated.');
+    }
+
+    function renderRules() {
+      const renderTable = (elId, list, prefix, cat) => {
+        const sorted = [...list].sort((a, b) => a.min - b.min);
+        document.getElementById(elId).innerHTML = sorted.map(item => `
+          <tr>
+            <td><strong>${prefix}${item.min}+</strong></td>
+            <td><span class="badge amber">+${item.points} pts</span></td>
+            <td><span class="badge purple">${item.redeemRate} pts = $1.00</span> <small style="color:var(--muted)">($${(1 / item.redeemRate).toFixed(3)}/pt)</small></td>
+            <td style="text-align:right;">
+              <div class="action-group" style="justify-content:flex-end;">
+                <button class="btn btn-warning btn-sm" onclick="openEditRuleModal('${cat}', ${item.min})">Edit</button>
+                <button class="btn btn-danger btn-sm" onclick="removeThreshold('${cat}', ${item.min})">Remove</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      };
+
+      renderTable('rules-lifetime-body', state.rules.lifetime, '$', 'lifetime');
+      renderTable('rules-current-body', state.rules.current, '$', 'current');
+      renderTable('rules-visits-body', state.rules.visits, 'Visit ', 'visits');
+    }
+
+    // Backup, Restore & CSV Export / Import
+    function downloadFile(filename, content, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadFile(`loyaltypulse_redeem_backup_${stamp}.json`, JSON.stringify(state, null, 2), 'application/json');
+      showToast('Full JSON backup downloaded.');
+    });
+
+    document.getElementById('btn-import-json').addEventListener('click', () => {
+      const file = document.getElementById('input-import-json').files[0];
+      if (!file) return alert('Please choose a JSON backup file first.');
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.customers) || !Array.isArray(parsed.orders) || !parsed.rules) {
+            throw new Error('Invalid backup structure.');
+          }
+          state = parsed;
+          expandedCustomerIds = new Set(state.customers.slice(0, 1).map(c => c.id));
+          saveState();
+          renderAll();
+          document.getElementById('input-import-json').value = '';
+          showToast(`Restored ${state.customers.length} customers & ${state.orders.length} orders.`);
+        } catch (err) {
+          alert('Failed to restore JSON backup: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    function escapeCSV(val) {
+      const str = String(val ?? '');
+      return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    }
+
+    document.getElementById('btn-export-orders-csv').addEventListener('click', () => {
+      const derived = computeDerivedData();
+      const headers = ['order_id', 'customer_name', 'order_date', 'order_time', 'ref', 'visit_num', 'gross_amount', 'redeem_rate_pts_per_dollar', 'prior_points', 'points_earned', 'total_available_pool', 'points_used', 'redeem_discount_amt', 'net_paid', 'remaining_points'];
+      const lines = [headers.join(',')];
+
+      derived.orders.forEach(o => {
+        lines.push([
+          o.id, o.customerName, o.orderDate, o.orderTime, o.ref, o.visitNum,
+          o.gross.toFixed(2), o.redeemRate, o.pointsBefore, o.pointsEarned, o.totalAvailablePool,
+          o.actualPointsRedeemed, o.redeemDiscountAmount.toFixed(2), o.netPaid.toFixed(2), o.pointsAfter
+        ].map(escapeCSV).join(','));
+      });
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadFile(`loyalty_orders_${stamp}.csv`, lines.join('\n'), 'text/csv');
+      showToast('Orders CSV exported.');
+    });
+
+    document.getElementById('btn-export-customers-csv').addEventListener('click', () => {
+      const derived = computeDerivedData();
+      const headers = ['customer_id', 'customer_name', 'contact', 'total_paid_till_date', 'visits', 'remaining_points', 'active_redeem_rate_pts_per_dollar'];
+      const lines = [headers.join(',')];
+
+      derived.customers.forEach(c => {
+        lines.push([
+          c.id, c.name, c.contact, c.totalPaid.toFixed(2), c.visits, c.points, c.activeRedeemRate
+        ].map(escapeCSV).join(','));
+      });
+
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadFile(`loyalty_customers_${stamp}.csv`, lines.join('\n'), 'text/csv');
+      showToast('Customers CSV exported.');
+    });
+
+    document.getElementById('btn-download-csv-template').addEventListener('click', () => {
+      const sample = [
+        'customer_name,contact,order_date,order_time,gross_amount,ref,points_redeemed',
+        'Aarav Sharma,aarav@example.com,2026-12-03,16:45,180.00,ORD-1050,0',
+        'Maya Lin,maya@example.com,2026-12-04,11:20,95.50,ORD-1051,0'
+      ].join('\n');
+      downloadFile('loyalty_orders_template.csv', sample, 'text/csv');
+    });
+
+    function parseCSVLine(line) {
+      const res = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+          else inQuotes = !inQuotes;
+        } else if (ch === ',' && !inQuotes) {
+          res.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      res.push(cur.trim());
+      return res;
+    }
+
+    document.getElementById('btn-import-csv').addEventListener('click', () => {
+      const file = document.getElementById('input-import-csv').files[0];
+      if (!file) return alert('Please select a CSV file to import.');
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        const lines = e.target.result.split(/\r?\n/).filter(l => l.trim());
+        if (lines.length < 2) return alert('CSV file must contain a header row and at least one order row.');
+
+        const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+        const idxName = headers.indexOf('customer_name');
+        const idxContact = headers.indexOf('contact');
+        const idxDate = headers.indexOf('order_date');
+        const idxTime = headers.indexOf('order_time');
+        const idxGross = headers.indexOf('gross_amount');
+        const idxRef = headers.indexOf('ref');
+        const idxRedeem = headers.indexOf('points_redeemed');
+
+        if (idxName === -1 || idxDate === -1 || idxGross === -1) {
+          return alert('CSV must include at least: customer_name, order_date, gross_amount');
+        }
+
+        let importedCount = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const cols = parseCSVLine(lines[i]);
+          const custName = cols[idxName];
+          const orderDate = cols[idxDate];
+          const gross = parseFloat(cols[idxGross]);
+          if (!custName || !orderDate || isNaN(gross) || gross <= 0) continue;
+
+          const contact = idxContact !== -1 && cols[idxContact] ? cols[idxContact] : 'Imported via CSV';
+          const orderTime = idxTime !== -1 && cols[idxTime] ? cols[idxTime] : '12:00';
+          const ref = idxRef !== -1 && cols[idxRef] ? cols[idxRef] : `CSV-${1000 + state.orders.length + 1}`;
+          const pointsRedeemed = idxRedeem !== -1 ? Math.max(0, parseInt(cols[idxRedeem], 10) || 0) : 0;
+
+          let cust = state.customers.find(c => c.name.toLowerCase() === custName.toLowerCase());
+          if (!cust) {
+            cust = { id: 'c_' + Date.now() + '_' + i, name: custName, contact };
+            state.customers.push(cust);
+          }
+
+          state.orders.push({
+            id: 'tx_' + Date.now() + '_' + i,
+            customerId: cust.id,
+            orderDate,
+            orderTime,
+            gross,
+            pointsRedeemed,
+            ref
+          });
+          importedCount++;
+        }
+
+        saveState();
+        renderAll();
+        document.getElementById('input-import-csv').value = '';
+        showToast(`Imported ${importedCount} orders & recalculated all loyalty balances.`);
+      };
+      reader.readAsText(file);
+    });
+
+    function resetDefaults() {
+      if (!confirm('Reset all customers, orders, and threshold rules to factory defaults?')) return;
+      state = structuredClone(DEFAULT_STATE);
+      expandedCustomerIds = new Set(['c2']);
+      saveState();
+      setNowDateTime();
+      renderAll();
+      showToast('System reset to factory defaults.');
+    }
+
+    function renderAll() {
+      const derived = computeDerivedData();
+      renderKPIs(derived);
+      renderPOS(derived);
+      renderCustomers(derived);
+      renderRules();
+      renderLedger(derived);
+    }
+
+    // Boot
+    setNowDateTime();
+    renderAll();
+  </script>
+</body>
+</html>
