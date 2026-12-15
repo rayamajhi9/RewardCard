@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getMemberContext, unreadCount } from "@/lib/member";
+import { MemberShell, Shell } from "./member-shell";
+import OfferPopup from "./offer-popup";
 import { nextMilestone, unlockedRate, type Rule } from "@/lib/engine";
 import { formatMoney, formatPoints } from "@/lib/money";
 import JoinForm from "./join-form";
@@ -22,24 +23,9 @@ function greeting(timeZone: string) {
 
 export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   const { slug } = await params;
-  const supabase = await createClient();
-  const { data: merchant } = await supabase
-    .from("merchants")
-    .select("id, name, slug, currency, timezone")
-    .eq("slug", slug)
-    .maybeSingle();
-  if (!merchant) notFound();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, merchant, user, staff, me, membership } = await getMemberContext(slug);
   const money = (m: number) => formatMoney(m, merchant.currency);
-
-  const shell = (body: React.ReactNode) => (
-    <main className="mx-auto flex max-w-md flex-col gap-5 px-5 py-10">
-      <p className="text-center text-sm font-medium uppercase tracking-widest text-emerald-700">{merchant.name}</p>
-      {body}
-    </main>
-  );
+  const shell = (body: React.ReactNode) => <Shell name={merchant.name}>{body}</Shell>;
 
   if (!user) {
     return shell(
@@ -55,13 +41,7 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
 
   // Staff opening their own shop's page see a note, not a join button:
   // the database also refuses to let staff join their own program.
-  const { data: staffRow } = await supabase
-    .from("staff")
-    .select("role")
-    .eq("merchant_id", merchant.id)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (staffRow) {
+  if (staff) {
     return shell(
       <div className="card text-center">
         <h1 className="text-xl font-semibold">This is your customers&apos; page</h1>
@@ -81,16 +61,6 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
     );
   }
 
-  const { data: me } = await supabase.from("customers").select("id, name").eq("user_id", user.id).maybeSingle();
-  const { data: membership } = me
-    ? await supabase
-        .from("memberships")
-        .select("id, points_balance, lifetime_spend_minor, visit_count")
-        .eq("merchant_id", merchant.id)
-        .eq("customer_id", me.id)
-        .maybeSingle()
-    : { data: null };
-
   if (!membership) {
     return shell(
       <div className="card text-center">
@@ -103,13 +73,14 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
     );
   }
 
-  const [{ data: rules }, { data: ledger }, { data: orders }] = await Promise.all([
+  const nowIso = new Date().toISOString();
+  const [{ data: rules }, { data: ledger }, { data: orders }, { data: offers }, unread] = await Promise.all([
     supabase
       .from("earning_rules")
       .select("id, kind, params")
       .eq("merchant_id", merchant.id)
-      .lte("active_from", new Date().toISOString())
-      .or(`active_to.is.null,active_to.gt.${new Date().toISOString()}`),
+      .lte("active_from", nowIso)
+      .or(`active_to.is.null,active_to.gt.${nowIso}`),
     supabase
       .from("points_ledger")
       .select("id, kind, delta, order_id, created_at")
@@ -117,6 +88,14 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
       .order("created_at", { ascending: false })
       .limit(50),
     supabase.from("orders").select("id, external_ref, ordered_at").eq("membership_id", membership.id),
+    supabase
+      .from("offers")
+      .select("id, title, body, show_popup, ends_at")
+      .eq("merchant_id", merchant.id)
+      .lte("starts_at", nowIso)
+      .gt("ends_at", nowIso)
+      .order("ends_at"),
+    unreadCount(membership.id),
   ]);
   const rate = unlockedRate((rules ?? []) as Rule[], membership.lifetime_spend_minor, membership.visit_count);
   const ms = nextMilestone((rules ?? []) as Rule[], membership.lifetime_spend_minor, membership.visit_count, money);
@@ -124,8 +103,12 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   const orderedAt = new Map((orders ?? []).map((o) => [o.id, o.ordered_at as string]));
   const worth = Math.round((membership.points_balance * 100) / rate);
 
-  return shell(
-    <>
+  const popup = (offers ?? []).find((o) => o.show_popup);
+  const endDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: merchant.timezone });
+
+  return (
+    <MemberShell name={merchant.name} slug={slug} active="" unread={unread}>
+      {popup && <OfferPopup id={popup.id} title={popup.title} body={popup.body} />}
       <div>
         <p className="text-lg font-semibold">
           {greeting(merchant.timezone)}
@@ -150,6 +133,20 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
           {membership.visit_count} visits · {money(membership.lifetime_spend_minor)} spent
         </p>
       </div>
+      {(offers ?? []).length > 0 && (
+        <section aria-labelledby="offers-h" className="flex flex-col gap-3">
+          <h2 id="offers-h" className="font-semibold">
+            Offers for you
+          </h2>
+          {(offers ?? []).map((o) => (
+            <article key={o.id} className="card border-l-4 border-l-amber-500">
+              <h3 className="font-semibold">{o.title}</h3>
+              {o.body && <p className="mt-1 whitespace-pre-line text-sm text-stone-600">{o.body}</p>}
+              <p className="mt-2 text-xs text-stone-500">Until {endDay.format(new Date(o.ends_at))}</p>
+            </article>
+          ))}
+        </section>
+      )}
       <section className="card p-0">
         <h2 className="px-5 pt-4 font-semibold">Point history</h2>
         <ul className="mt-2 divide-y divide-stone-100">
@@ -175,9 +172,6 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
           {(ledger ?? []).length === 0 && <li className="px-5 py-6 text-center text-sm text-stone-500">No points yet.</li>}
         </ul>
       </section>
-      <form action="/auth/signout" method="post" className="text-center">
-        <button className="text-sm text-stone-500 underline">Sign out</button>
-      </form>
-    </>,
+    </MemberShell>
   );
 }

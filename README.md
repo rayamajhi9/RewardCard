@@ -37,7 +37,7 @@ Sign-in codes go to the test mailbox at http://127.0.0.1:54324.
 ## Put it online (free plans)
 
 **Supabase** (database and sign-in):
-1. Run the schema once: in the Supabase dashboard open **SQL Editor**, paste `supabase/migrations/20261215000000_init.sql` and run it. (Or `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
+1. Run the schema once: in the Supabase dashboard open **SQL Editor**, paste each file in `supabase/migrations/` and run them in order, oldest first (when you update, run only the new ones). (Or `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
 2. **Authentication > Emails > Templates:** in both **Magic link** and **Confirm signup**, put the code in the email, for example the HTML in `supabase/templates/sign_in_code.html` (it uses `{{ .Token }}`). Without this, emails contain a link instead of a code.
 3. **Authentication > Emails > SMTP:** Supabase's built-in email has a very low hourly limit and is meant for testing. For real customers, add an SMTP provider (Resend's free plan works).
 4. **Authentication > URL Configuration:** set the Site URL to your Vercel address once you have it.
@@ -51,4 +51,4 @@ Free-plan limits to know: Vercel Hobby is for non-commercial use, so move to Pro
 
 ## Not in milestone 1 yet
 
-QR check-in screens, reward catalogue and vouchers, multiple outlets, offers, inbox, leaderboard, order corrections, and staff invites. The database already has most of the tables for these; see `supabase/migrations`.
+QR check-in screens, multiple outlets, order corrections, staff invites, and email copies of inbox messages. The database already has most of the tables for these; see `supabase/migrations`.

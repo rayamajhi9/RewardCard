@@ -13,3 +13,71 @@ export async function joinProgram(_: string | null, form: FormData): Promise<str
   revalidatePath(`/m/${slug}`);
   return null;
 }
+
+async function myMembership(slug: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Please sign in again.");
+  // filter on the signed-in customer: staff can read every membership of their shop
+  const { data } = await supabase
+    .from("memberships")
+    .select("id, merchant:merchants!inner(slug), customer:customers!inner(user_id)")
+    .eq("merchant.slug", slug)
+    .eq("customer.user_id", user.id)
+    .maybeSingle();
+  if (!data) throw new Error("You need to join first.");
+  return { supabase, membershipId: data.id as string };
+}
+
+export async function claimReward(_: string | null, form: FormData): Promise<string | null> {
+  const slug = String(form.get("slug") ?? "");
+  try {
+    const { supabase, membershipId } = await myMembership(slug);
+    const { error } = await supabase.rpc("redeem_reward", {
+      p_membership: membershipId,
+      p_reward: String(form.get("reward") ?? ""),
+    });
+    if (error) return error.message === "not enough points" ? "You don't have enough points yet." : error.message;
+  } catch (e) {
+    return (e as Error).message;
+  }
+  revalidatePath(`/m/${slug}`, "layout");
+  return null;
+}
+
+export async function cancelMyVoucher(form: FormData) {
+  const slug = String(form.get("slug") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancel_voucher", { p_redemption: String(form.get("id") ?? "") });
+  if (error) throw new Error(error.message);
+  revalidatePath(`/m/${slug}`, "layout");
+}
+
+export async function markInboxRead(slug: string) {
+  const { supabase, membershipId } = await myMembership(slug);
+  await supabase.rpc("mark_inbox_read", { p_membership: membershipId });
+  revalidatePath(`/m/${slug}`, "layout");
+}
+
+export async function savePrefs(_: string | null, form: FormData): Promise<string | null> {
+  const slug = String(form.get("slug") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  if (!name) return "Please enter your name.";
+  if (name.length > 80) return "Keep your name under 80 characters.";
+  try {
+    const { supabase, membershipId } = await myMembership(slug);
+    const { error } = await supabase.rpc("set_member_prefs", {
+      p_membership: membershipId,
+      p_name: name,
+      p_marketing: form.get("marketing") === "on",
+      p_leaderboard: form.get("leaderboard") === "on",
+    });
+    if (error) return error.message;
+  } catch (e) {
+    return (e as Error).message;
+  }
+  revalidatePath(`/m/${slug}`, "layout");
+  return "Saved.";
+}

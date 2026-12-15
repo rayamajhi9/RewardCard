@@ -1,0 +1,66 @@
+import "server-only";
+import { cache } from "react";
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export type MemberMerchant = { id: string; name: string; slug: string; currency: string; timezone: string };
+export type Membership = {
+  id: string;
+  points_balance: number;
+  lifetime_spend_minor: number;
+  visit_count: number;
+  marketing_opt_in: boolean;
+  show_on_leaderboard: boolean;
+};
+
+// Everything a member page needs to know about who is looking at it.
+export const getMemberContext = cache(async (slug: string) => {
+  const supabase = await createClient();
+  const { data: merchant } = await supabase
+    .from("merchants")
+    .select("id, name, slug, currency, timezone")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (!merchant) notFound();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { supabase, merchant: merchant as MemberMerchant, user: null, staff: false, me: null, membership: null };
+  const [{ data: staffRow }, { data: me }] = await Promise.all([
+    supabase.from("staff").select("role").eq("merchant_id", merchant.id).eq("user_id", user.id).maybeSingle(),
+    supabase.from("customers").select("id, name").eq("user_id", user.id).maybeSingle(),
+  ]);
+  const { data: membership } = me
+    ? await supabase
+        .from("memberships")
+        .select("id, points_balance, lifetime_spend_minor, visit_count, marketing_opt_in, show_on_leaderboard")
+        .eq("merchant_id", merchant.id)
+        .eq("customer_id", me.id)
+        .maybeSingle()
+    : { data: null };
+  return {
+    supabase,
+    merchant: merchant as MemberMerchant,
+    user,
+    staff: Boolean(staffRow),
+    me: me as { id: string; name: string | null } | null,
+    membership: membership as Membership | null,
+  };
+});
+
+// For the member-only tabs: send anyone who isn't a member back to the card page.
+export async function requireMember(slug: string) {
+  const ctx = await getMemberContext(slug);
+  if (!ctx.user || !ctx.membership) redirect(`/m/${slug}`);
+  return { ...ctx, user: ctx.user, membership: ctx.membership };
+}
+
+export async function unreadCount(membershipId: string) {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("notifications")
+    .select("id", { count: "exact", head: true })
+    .eq("membership_id", membershipId)
+    .is("read_at", null);
+  return count ?? 0;
+}
