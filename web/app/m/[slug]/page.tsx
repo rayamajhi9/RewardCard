@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { nextMilestone, unlockedRate, type Rule } from "@/lib/engine";
 import { formatMoney, formatPoints } from "@/lib/money";
-import { joinProgram } from "./actions";
+import JoinForm from "./join-form";
 
 const KIND: Record<string, string> = {
   earn_order: "Points earned",
@@ -53,6 +53,34 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
     );
   }
 
+  // Staff opening their own shop's page see a note, not a join button:
+  // the database also refuses to let staff join their own program.
+  const { data: staffRow } = await supabase
+    .from("staff")
+    .select("role")
+    .eq("merchant_id", merchant.id)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (staffRow) {
+    return shell(
+      <div className="card text-center">
+        <h1 className="text-xl font-semibold">This is your customers&apos; page</h1>
+        <p className="mt-2 text-sm text-stone-600">
+          You&apos;re signed in as {user.email}, which works at {merchant.name}. Customers open this link to see their
+          points. Staff accounts can&apos;t join their own shop&apos;s program.
+        </p>
+        <div className="mt-4 flex justify-center gap-2">
+          <Link className="btn" href="/dashboard">
+            Go to dashboard
+          </Link>
+          <form action="/auth/signout" method="post">
+            <button className="btn-quiet">Sign out</button>
+          </form>
+        </div>
+      </div>,
+    );
+  }
+
   const { data: me } = await supabase.from("customers").select("id, name").eq("user_id", user.id).maybeSingle();
   const { data: membership } = me
     ? await supabase
@@ -70,10 +98,7 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
         <p className="mt-2 text-sm text-stone-600">
           Signed in as {user.email}. If the shop added you with this email, your points will appear once you join.
         </p>
-        <form action={joinProgram} className="mt-4">
-          <input type="hidden" name="slug" value={slug} />
-          <button className="btn">Join</button>
-        </form>
+        <JoinForm slug={slug} name={me?.name ?? ""} />
       </div>,
     );
   }

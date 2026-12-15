@@ -2,7 +2,7 @@
 -- Checks the points engine against the LoyaltyPulse prototype's own numbers,
 -- plus retries, tenant isolation and the append-only ledger.
 begin;
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a1', 'owner@example.test', 'authenticated', 'authenticated'),
@@ -17,6 +17,8 @@ $$;
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
 select lives_ok($$ select create_merchant('Proto Cafe', 'proto-cafe', 'USD') $$, 'owner creates a merchant');
+select throws_ok($$ select join_merchant('proto-cafe') $$, null, 'the owner cannot join their own program');
+select is((select count(*)::int from memberships), 0, 'so no "Unnamed" member is created for the owner');
 select is((select count(*)::int from earning_rules), 13, 'default rules from the prototype are seeded');
 
 create temp table ids as
@@ -52,7 +54,8 @@ set local role authenticated;
 -- the customer signs in and sees only their own card
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
 select is((select count(*)::int from memberships), 0, 'before linking, the customer sees no card');
-select is(join_merchant('proto-cafe'), (select member from ids), 'joining links the card staff created for this email');
+select is(join_merchant('proto-cafe', 'Someone Else'), (select member from ids), 'joining links the card staff created for this email');
+select is((select name from customers), 'Elena', 'joining keeps the name staff entered');
 select is((select points_balance from memberships), 285, 'the customer sees their balance');
 select throws_ok($$ select record_order((select merchant from ids), (select member from ids), 100000, 'HACK') $$,
   null, 'a customer cannot record orders');
