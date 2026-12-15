@@ -6,6 +6,9 @@ const NAV = [
   ["/dashboard/till", "Till"],
   ["/dashboard/customers", "Customers"],
   ["/dashboard/orders", "Orders"],
+  ["/dashboard/vouchers", "Vouchers"],
+  ["/dashboard/rewards", "Rewards"],
+  ["/dashboard/offers", "Offers"],
   ["/dashboard/rules", "Rules"],
   ["/dashboard/data", "Import & export"],
 ] as const;
