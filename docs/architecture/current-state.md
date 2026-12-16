@@ -1,0 +1,72 @@
+# Current state of the RewardCard application
+
+Audited 2026-12-16 at `main` 320d4b6 (after PRs 1 to 8). Describes what exists, not what is planned.
+
+## Stack
+
+| Layer | Choice | Where |
+|---|---|---|
+| Web app | Next.js 16.5 App Router, React 19.3, TypeScript 5, Tailwind 4.3, lucide-react | `web/` |
+| Database, auth | Supabase (Postgres 17, Supabase Auth email OTP) | `supabase/` |
+| Hosting | Vercel Hobby (root dir `web`), Supabase Free | https://reward-card-virid.vercel.app |
+| Email | Supabase Auth via Resend SMTP, sender on the owner's domain | Supabase dashboard |
+| Prototype | Single-file `index.html` (LoyaltyPulse), localStorage | repo root, reference only |
+
+No service-role key is used anywhere. Every server and browser call uses the signed-in user's session, so RLS and the SQL functions' own checks are the security boundary.
+
+## Request flow
+
+1. `web/proxy.ts` (Next 16's middleware) refreshes the Supabase session cookie on every request.
+2. Server components and server actions build a user-scoped client (`web/lib/supabase/server.ts`).
+3. Staff pages call `requireStaffMerchant()` (`web/lib/session.ts`): it reads the user's **first** `staff` row (ordered by `created_at`) and redirects to `/dashboard/setup` if there is none. So today one login works for one merchant.
+4. Customer pages call `getMemberContext(slug)` (`web/lib/member.ts`): merchant by slug, the user's `customers` row, their membership, and whether they are staff there.
+5. Anything that moves points, money, vouchers or stock calls a SQL function (`rpc`). Configuration (rules, rewards, offers) is written with plain table inserts/updates guarded by RLS.
+6. The Till's live preview calls `quote_sale` straight from the browser client for speed; the commit goes through the `commitSale` server action, which calls `commit_sale` with the quote's hash.
+
+## Routes
+
+| Route | Who | Purpose |
+|---|---|---|
+| `/` | public | Landing page |
+| `/login` | public | Email + 6-digit code sign-in (`signInWithOtp`, `verifyOtp`) |
+| `/auth/signout` | signed in | Sign out |
+| `/dashboard` | staff | Overview KPIs |
+| `/dashboard/setup` | signed in, no merchant | Create a business (`create_merchant`) |
+| `/dashboard/till` | staff | Record a sale: customer search, voucher code lookup, reward + points panel, commit, void (owner/manager) |
+| `/dashboard/customers`, `/[id]` | staff | Directory, enrol walk-in, member detail, printable statement, "Claim for customer" |
+| `/dashboard/orders` | staff | Order ledger with filters, voided flag |
+| `/dashboard/rules` | staff (writes: owner/manager via RLS) | Three bracket ladders + welcome bonus |
+| `/dashboard/rewards` | owner/manager | Reward catalogue |
+| `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
+| `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
+| `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |
+| `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, history, offers) |
+| `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
+| `/m/[slug]/inbox` | member | Notifications |
+| `/m/[slug]/leaderboard` | member | Monthly top 10 (first name + last initial, opt-out) |
+| `/m/[slug]/settings` | member | Name, marketing opt-in, leaderboard visibility |
+
+## Code map
+
+- `web/lib/session.ts`: staff tenant resolution. `web/lib/member.ts`: customer context.
+- `web/lib/engine.ts`: rule descriptions and "next milestone" hints for display only; authoritative maths is in SQL.
+- `web/lib/money.ts`: `toMinor`, `formatMoney` (Intl, locale `en`), `formatPoints`.
+- `web/lib/time.ts`: `zonedToUtc` for shop wall-clock input.
+- `web/lib/csv.ts`: CSV parse/serialise for import/export.
+- `web/app/dashboard/till/till-form.tsx` (752 lines): the till UI, the largest component.
+- `web/app/globals.css`: design tokens. See `docs/design-system.md`.
+
+## What is single-tenant or missing today
+
+The schema is multi-merchant (every row has `merchant_id`, RLS is per merchant), but the app is not yet a multi-tenant product:
+
+- One merchant per staff login (first `staff` row wins). No merchant switcher.
+- No staff invitations; `staff` rows can only be created by an owner with direct table access. No UI.
+- Outlets exist (one "Main" outlet created per merchant) but no UI; the till always passes `p_outlet = null`, so `orders.outlet_id` and ledger `outlet_id` are null for sales. `balance_scope = 'outlet'` is untested in the app.
+- `tiers` table is unused; tiers are effectively the bracket ladders.
+- `merchants.plan` exists but nothing enforces it; owners can change it themselves.
+- `campaigns` and `messages` tables exist with no code.
+- QR check-in (`check_in`) exists in SQL with no screen.
+- Currency is chosen at setup but the default rules are seeded with the same numbers whatever the currency. Locale is hard-coded to `en`. Strings are inline English.
+- No platform admin, subscriptions, network ledger or settlement.
+- No app-level automated tests (no unit, component or e2e tests); only pgTAP database tests.

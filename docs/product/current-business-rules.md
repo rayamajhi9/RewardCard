@@ -1,0 +1,74 @@
+# Current business rules
+
+What the code does today (2026-12-16), with the function that implements each rule. Where a rule was a decision by the owner, it says so. Anything marked **open** has not been decided.
+
+## Money and points units
+
+- Money is stored as integer minor units (paisa, cents) with the merchant's ISO currency code. Every order copies the merchant's currency.
+- Points are integers. A **redeem rate** is "points per 1 major currency unit" (e.g. 20 points = Rs 1). Lower is better for the customer.
+
+## Earning (`sale_earn`, also inside `quote_order`)
+
+On every bill, each of three **bases** awards the points of its highest matching bracket:
+
+| Basis | Judged on | Default ladder (min → points, redeem rate) |
+|---|---|---|
+| Lifetime spend (`lifetime_bracket`) | Net paid to date **including this bill** | 0→0 @25, 100→10 @20, 500→30 @15, 1,000→60 @12, 2,500→120 @10 |
+| This order (`order_bracket`) | This bill's **net** amount (after discounts) | 25→5 @22, 75→20 @20, 150→50 @18, 300→110 @15 |
+| Visits (`visit_bracket`) | Visit count **including this bill** | 1→5 @25, 5→15 @20, 10→35 @15, 20→75 @10 |
+
+Default ladder amounts are in major units of whatever currency the merchant picked (they were the prototype's dollars; NPR merchants get the same numbers in rupees). Merchants edit them on `/dashboard/rules`.
+
+- Points are a **flat bonus per bracket**, not per amount spent. Optional `per_amount` rules ("N points per X spent", on net) add on top; none are seeded and there is no UI for them.
+- **Welcome bonus** (`signup` rule): once per membership, on joining or enrolment. Default: none seeded; set on the Rules page.
+- **Check-in** (`checkin` rule): once per member, per outlet, per local day in the merchant's time zone. SQL only, no UI.
+- Rule edits apply to **new orders only**: the old rule row is closed (`active_to`) and a new one opened. History is never replayed. (Deliberate change from the prototype, which replayed all history.)
+- Each ledger earn row keeps its `rule_id`; the same rule can't pay twice for one order.
+
+## Redemption rate (`sale_rate`)
+
+The best (lowest) `redeem_rate` among the three bases, judged **before** this bill is paid: lifetime spend so far, this bill's **gross** amount, visit count so far. Default 20 if none match.
+
+## Points as a bill discount (till, `quote_sale` / `sale_calc`)
+
+- Points are spent in **whole currency units** only (multiples of the redeem rate).
+- Maximum points on a bill: what covers the bill left after any reward, optionally capped at `merchants.max_redeem_pct` of the gross bill (no UI to set it yet).
+- **Same-order pool (owner decision, 2026-12-16):** points earned on this bill can pay for this bill. Earn is judged on the net amount, so spending points can drop a bracket; the engine iterates until the points fit the pool, then steps up while the next unit still fits.
+- Nothing is redeemed unless staff choose it.
+
+## Rewards and vouchers
+
+- A reward has a points cost and is `item` (value = item price, caps the discount; null = rung up at zero), `percent_off` (value = %), or `amount_off` (value = minor units). Optional stock and minimum bill.
+- **One reward or voucher per bill.** The reward is applied before points.
+- A reward worth more than the bill: the discount stops at the bill; `reward_value_loss` = `warn` (default, staff see the loss) or `block` (refused). No UI to change it yet.
+- **Claim ahead** (`redeem_reward`, by the customer or "Claim for customer" by staff): points are taken at claim time; a voucher with an 8-character code is created (`available`).
+- **Use**: at the till (`commit_sale` with the voucher; no points taken again) or on the Vouchers page (`use_voucher`, no bill).
+- **Cancel** an unused voucher (`cancel_voucher`, member or staff): points come back as a reversal, stock is restored.
+- **Expiry**: `redemptions.expires_at` is honoured (an expired voucher is refused at the till), but nothing sets it and nothing moves vouchers to `expired` or refunds points. **Open**: expiry policy.
+
+## Duplicate prevention
+
+- `commit_sale` locks the membership row, so two tills can't spend the same points at once.
+- `external_ref` (POS bill number) is unique per merchant; a retry with the same ref returns the first result and changes nothing. With no ref, a unique `AUTO-...` ref is generated (so a double tap without a ref is stopped only by the quote hash, not by idempotency).
+- The quote hash covers balance, visits, lifetime spend, gross, reward, voucher, cost and the computed redeem/net/earn. If anything changed since staff saw the screen, the commit is refused as stale.
+
+## Reversal and correction (`void_sale`)
+
+- Owner or manager only. Reverses every earn and redeem ledger row of the bill (redeems first), puts a pre-claimed voucher back to `available`, cancels till-made reward redemptions and restores stock, and takes the bill's net spend and one visit off the membership. The order gets `voided_at`; nothing is deleted.
+- If the customer has already spent the points this bill earned, the void fails on the balance check. **Open**: allow a negative balance, partial clawback, or block with a clear message.
+- There is no partial refund or bill edit; void and re-ring.
+
+## CSV import (`record_order`, legacy engine)
+
+- Orders are replayed oldest first. Points to redeem may be any number (not whole units), and the discount is rounded with `round()`, whereas the till truncates to whole units. Both keep the same-order pool. Rows whose `ref` already exists are skipped.
+
+## Customers and identity
+
+- A customer is one global person (`customers`) with one membership per merchant; balances never merge across merchants.
+- Staff can enrol by email or phone. When that person later signs in with the same email, `claim_customer` links the row. Phone numbers are not verified and are not linked to sign-in.
+- Staff of a shop cannot join that shop's programme with the same account.
+
+## Visibility
+
+- Leaderboard: points **earned** (not balance) in the calendar month in the merchant's time zone; first name + last initial; members can opt out and still see their own rank.
+- Earning rules, active rewards, offers and merchant names are public (like a printed card).

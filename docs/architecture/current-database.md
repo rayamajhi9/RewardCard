@@ -1,0 +1,95 @@
+# Current database
+
+Audited 2026-12-16. Postgres 17 on Supabase. Extensions: `citext`, `pgcrypto`.
+
+## Migration sequence
+
+Run in this order (the hosted project is migrated by hand in the SQL Editor):
+
+| File | Adds |
+|---|---|
+| `20261215000000_init.sql` | All core tables, ledger + triggers, RLS, `create_merchant`, `join_merchant`, `enrol_member`, `check_in`, `quote_order`, `record_order`, `redeem_reward` |
+| `20261215140000_join_with_name.sql` | `join_merchant(slug, name)`: refuses staff of that shop, stores the member's name |
+| `20261215150000_engagement.sql` | Vouchers (`use_voucher`, `cancel_voucher`), inbox triggers, `mark_inbox_read`, `set_member_prefs`, `leaderboard()` function (replaces the leaky `leaderboard_monthly` view) |
+| `20261216090000_till_sale.sql` | `quote_sale`, `commit_sale`, `void_sale`, `till_find_voucher`; reward min bill, merchant `max_redeem_pct`, `reward_value_loss`, voucher `expires_at`, order discount split and `voided_at` |
+
+## Tables
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `merchants` | `slug` (unique, citext), `currency` char(3) default NPR, `timezone` default Asia/Kathmandu, `plan` (free/growth/plus), `balance_scope` (merchant/outlet), `max_redeem_pct`, `reward_value_loss` (warn/block) | The tenant |
+| `outlets` | `merchant_id`, `name`, `checkin_code` (unique), `active` | One "Main" outlet created per merchant |
+| `staff` | `merchant_id`, `user_id`, `outlet_id` (null = all), `role` owner/manager/cashier | unique (merchant, user) |
+| `customers` | `user_id` (unique), `email` (unique citext), `phone` (unique), `name`, `birthdate` | **Global** person, shared across merchants |
+| `tiers` | rank, thresholds, `points_per_currency_unit`, `earn_multiplier_pct` | Unused by code |
+| `memberships` | `merchant_id`, `customer_id`, `points_balance` (>= 0, cache of ledger), `lifetime_spend_minor`, `visit_count`, `marketing_opt_in`, `show_on_leaderboard` | unique (merchant, customer) |
+| `earning_rules` | `kind` (per_amount, order_bracket, lifetime_bracket, visit_bracket, checkin, signup), `params` jsonb, `active_from`/`active_to` | Versioned: edits close the old row and insert a new one |
+| `rewards` | `kind` item/percent_off/amount_off, `value`, `points_cost`, `stock`, `active`, `min_bill_minor` | |
+| `orders` | `amount_minor` (gross), `discount_minor`, `net_minor` (generated), `reward_discount_minor`, `points_discount_minor`, `points_redeemed`, `redeem_rate`, `currency`, `ordered_at`, `external_ref`, `voided_at`, `reward_redemption_id` | unique (merchant, external_ref) |
+| `checkins` | `membership_id`, `outlet_id`, `local_date` | unique per member/outlet/local day |
+| `redemptions` | `reward_id` (null = points bill discount), `order_id`, `points`, `discount_minor`, `status` (available/pending/fulfilled/cancelled/expired), `claim_code`, `expires_at` | unique (merchant, claim_code). A claimed reward is a "voucher" |
+| `points_ledger` | `delta` (<> 0), `kind` (earn_order, earn_checkin, earn_signup, redeem, adjust, reversal, expire), `order_id`, `checkin_id`, `redemption_id`, `rule_id`, `outlet_id`, `reverses_id` (unique), `note`, `created_by` | **Append-only** (trigger raises on update/delete). FKs `on delete restrict` |
+| `outlet_balances` | (membership, outlet) → `points_balance` | Only when `balance_scope = 'outlet'` |
+| `campaigns`, `messages` | | Unused |
+| `offers` | `title`, `body`, `outlet_ids`, `show_popup`, `starts_at`/`ends_at` | Insert fans out to every member's inbox |
+| `notifications` | `kind` (welcome, points_earned, reward_unlocked, offer, reward_status), `read_at`, `order_id`, `points` | Written only by triggers / definer functions |
+
+## Ledger integrity
+
+- `ledger_no_update` trigger: any UPDATE or DELETE on `points_ledger` raises.
+- `ledger_apply_balance` trigger (after insert): adds `delta` to `memberships.points_balance` (and `outlet_balances` in outlet mode). The `>= 0` check turns an overspend into an error.
+- Unique indexes stop double earning: one `earn_signup` per membership, one `earn_order` per (order, rule), one `earn_checkin` per check-in, one reversal per ledger row.
+- Checks tie kinds to references: `earn_order` needs `order_id`, `redeem` needs `redemption_id` and a negative delta, `reversal` needs `reverses_id`, `adjust` needs a `note`.
+
+## Triggers
+
+`set_updated_at` on all mutable tables; `ledger_no_update`, `ledger_balance`, `ledger_notify` on `points_ledger`; `redemption_notify` on `redemptions`; `membership_welcome` on `memberships`; `offer_notify` on `offers`.
+
+## Functions (all SECURITY DEFINER, `search_path = public`, granted to `authenticated` only)
+
+| Function | Caller check | Purpose |
+|---|---|---|
+| `create_merchant(name, slug, currency)` | signed in | Merchant + Main outlet + owner staff row + 13 default rules |
+| `claim_customer()` | signed in | Link or create the caller's `customers` row by auth email |
+| `join_merchant(slug, name)` | signed in, not staff there | Customer joins; welcome bonus |
+| `enrol_member(merchant, name, contact)` | staff | Walk-in by email or phone |
+| `ensure_membership` | internal (revoked from all) | Create membership + signup bonus |
+| `check_in(code)` | signed in | Daily QR check-in (no UI yet) |
+| `quote_order`, `record_order` | staff | Legacy order engine, used by CSV import |
+| `quote_sale`, `commit_sale` | staff | Till preview and atomic commit (quote hash, `external_ref` idempotency) |
+| `void_sale(order)` | owner/manager | Reverse every ledger row of a bill, restore vouchers/stock, spend and visits |
+| `till_find_voucher(merchant, code)` | staff | Find a voucher by code |
+| `redeem_reward(membership, reward, outlet)` | the member or staff | Claim a voucher (takes points now) |
+| `use_voucher(merchant, code)` | staff | Mark a voucher used outside the till |
+| `cancel_voucher(redemption)` | the member or staff | Cancel an unused voucher, reverse points, restore stock |
+| `mark_inbox_read`, `set_member_prefs` | the member | Inbox and settings |
+| `leaderboard(slug, month)` | member or staff of that shop | Top 10 + caller's own row |
+| `sale_rate`, `sale_earn`, `sale_points`, `sale_calc` | revoked from clients | Helpers for `quote_sale` |
+| `is_staff(m, roles)`, `my_customer_id()` | helpers used by RLS | |
+
+## RLS policies
+
+| Table | Read | Write |
+|---|---|---|
+| merchants | everyone (`true`) | update: owner |
+| outlets | staff | `for all`: USING any staff, WITH CHECK owner/manager |
+| staff | staff of the merchant | owner |
+| customers | self; staff of a merchant the customer belongs to | none (functions only) |
+| tiers | everyone | owner/manager |
+| memberships | the member; staff | none |
+| earning_rules | everyone | `for all`: USING any staff, WITH CHECK owner/manager |
+| rewards | active ones to everyone; all to staff | owner/manager |
+| orders, checkins, redemptions, points_ledger | staff; the member's own | none (functions only) |
+| outlet_balances | the member; staff | none |
+| offers | everyone | owner/manager |
+| campaigns | owner/manager | owner/manager |
+| messages | staff | none |
+| notifications | the member; staff | member may update `read_at` only (column grant) |
+
+## Indexes
+
+Per-merchant and per-membership indexes on every activity table (`orders_merchant_idx`, `ledger_membership_idx`, etc.), plus the uniqueness indexes listed under ledger integrity. No index on `customers(name)` or trigram search yet; customer search on the till filters client-side.
+
+## Known database findings
+
+See `docs/implementation/baseline-test-report.md` for the confirmed issues (cashier delete via `for all` policies, owner self-upgrade of `plan`, `void_sale` vs spent points, voucher expiry never applied).
