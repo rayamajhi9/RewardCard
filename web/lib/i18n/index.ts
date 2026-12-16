@@ -1,13 +1,14 @@
 // Small typed translation layer for the customer pages and sign-in.
 // Staff pages stay English (Phase 3 plan, question 5).
 import { en, type Message } from "./en";
+import { ne } from "./ne";
 
 export type MessageKey = keyof typeof en;
 export type Dictionary = Record<MessageKey, Message>;
 
 // Languages a customer can pick. A language is listed only once its
 // dictionary is complete; the type below makes a missing key a build error.
-export const DICTIONARIES = { en } satisfies Record<string, Dictionary>;
+export const DICTIONARIES = { en, ne } satisfies Record<string, Dictionary>;
 export type Lang = keyof typeof DICTIONARIES;
 export const LANGUAGES = Object.keys(DICTIONARIES) as Lang[];
 export const DEFAULT_LANG: Lang = "en";
