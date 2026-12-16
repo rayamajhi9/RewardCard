@@ -5,6 +5,7 @@ import { MemberShell } from "../member-shell";
 import ClaimButton from "./claim-button";
 import CancelVoucher from "./cancel-voucher";
 import { Progress } from "@/components/ui/progress";
+import { localeOf, type MessageKey } from "@/lib/i18n";
 
 type Voucher = {
   id: string;
@@ -15,17 +16,17 @@ type Voucher = {
   reward: { name: string } | null;
 };
 
-const STATUS: Record<string, string> = {
-  available: "Ready",
-  pending: "Ready",
-  fulfilled: "Used",
-  cancelled: "Cancelled",
-  expired: "Expired",
+const STATUS: Record<string, MessageKey> = {
+  available: "voucher.ready",
+  pending: "voucher.ready",
+  fulfilled: "voucher.used",
+  cancelled: "voucher.cancelled",
+  expired: "voucher.expired",
 };
 
 export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rewards">) {
   const { slug } = await params;
-  const { supabase, merchant, membership } = await requireMember(slug);
+  const { supabase, merchant, membership, lang, t } = await requireMember(slug);
   const [{ data: rw }, { data: vs }, unread] = await Promise.all([
     supabase
       .from("rewards")
@@ -47,24 +48,33 @@ export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rew
   const bal = membership.points_balance;
   const ready = vouchers.filter((v) => v.status === "available" || v.status === "pending");
   const used = vouchers.filter((v) => v.status === "fulfilled").length;
-  const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: merchant.timezone });
+  const day = new Intl.DateTimeFormat(localeOf(lang), { dateStyle: "medium", timeZone: merchant.timezone });
 
   return (
-    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/rewards" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/rewards" unread={unread} lang={lang}>
       <div className="flex items-baseline justify-between">
-        <h1 className="text-lg font-semibold">Rewards</h1>
+        <h1 className="text-lg font-semibold">{t("rewards.title")}</h1>
         <p className="flex items-baseline gap-1.5 text-sm text-muted">
-          You have <span className="figure text-xl text-points-ink">{formatPoints(bal)}</span> pts
+          {(() => {
+            const [before, after = ""] = t("rewards.youHave").split("{points}");
+            return (
+              <>
+                {before}
+                <span className="figure text-xl text-points-ink">{formatPoints(bal)}</span>
+                {after}
+              </>
+            );
+          })()}
         </p>
       </div>
 
       <section aria-labelledby="vouchers-h" className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between">
           <h2 id="vouchers-h" className="font-semibold">
-            My vouchers
+            {t("rewards.myVouchers")}
           </h2>
           <p className="text-xs text-subtle">
-            {ready.length} ready, {used} used
+            {t("rewards.readyUsed", { ready: ready.length, used })}
           </p>
         </div>
         {ready.map((v) => (
@@ -73,21 +83,21 @@ export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rew
             className="stub-notch flex flex-col gap-3 rounded-[var(--radius-panel)] border border-dashed border-points-ink/40 bg-points-soft px-5 py-4"
           >
             <div>
-              <h3 className="font-semibold">{v.reward?.name ?? "Reward"}</h3>
-              <p className="text-xs text-muted">Show this code at the counter</p>
+              <h3 className="font-semibold">{v.reward?.name ?? t("common.reward")}</h3>
+              <p className="text-xs text-muted">{t("rewards.showCode")}</p>
             </div>
             <p className="font-mono text-3xl font-semibold tracking-[0.2em] text-ink">{v.claim_code}</p>
             <CancelVoucher slug={slug} id={v.id} points={formatPoints(v.points)} />
           </article>
         ))}
         {ready.length === 0 && (
-          <p className="text-sm text-muted">No vouchers ready. Claim a reward below when you have enough points.</p>
+          <p className="text-sm text-muted">{t("rewards.noVouchers")}</p>
         )}
       </section>
 
       <section aria-labelledby="catalogue-h" className="flex flex-col gap-3">
         <h2 id="catalogue-h" className="font-semibold">
-          Claim with points
+          {t("rewards.claimWithPoints")}
         </h2>
         {rewards.map((r) => {
           const pct = Math.min(100, Math.round((bal * 100) / r.points_cost));
@@ -98,20 +108,20 @@ export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rew
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-semibold">{r.name}</h3>
                 <span className="text-sm font-semibold whitespace-nowrap text-points-ink tabular-nums">
-                  {formatPoints(r.points_cost)} pts
+                  {formatPoints(r.points_cost)} {t("common.pts")}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-subtle">
-                {rewardSummary(r, merchant.currency)}
+                {rewardSummary(r, merchant.currency, t)}
                 {r.description ? ` · ${r.description}` : ""}
-                {r.stock !== null && r.stock > 0 ? ` · ${r.stock} left` : ""}
+                {r.stock !== null && r.stock > 0 ? ` · ${t("rewards.left", { count: r.stock })}` : ""}
               </p>
               {soldOut ? (
-                <p className="mt-3 text-sm text-muted">All claimed for now.</p>
+                <p className="mt-3 text-sm text-muted">{t("rewards.soldOut")}</p>
               ) : short > 0 ? (
                 <div className="mt-3 flex flex-col gap-1.5">
-                  <Progress value={pct} label={`Progress to ${r.name}`} />
-                  <p className="text-xs text-muted">{formatPoints(short)} more points to go</p>
+                  <Progress value={pct} label={t("rewards.progressTo", { reward: r.name })} />
+                  <p className="text-xs text-muted">{t("rewards.moreToGo", { points: formatPoints(short) })}</p>
                 </div>
               ) : (
                 <div className="mt-3">
@@ -122,14 +132,14 @@ export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rew
           );
         })}
         {rewards.length === 0 && (
-          <p className="panel px-4 py-6 text-center text-sm text-muted">{merchant.name} hasn&apos;t added any rewards yet.</p>
+          <p className="panel px-4 py-6 text-center text-sm text-muted">{t("rewards.none", { shop: merchant.name })}</p>
         )}
       </section>
 
       {vouchers.length > ready.length && (
         <section aria-labelledby="past-h" className="panel">
           <h2 id="past-h" className="border-b border-line px-4 py-3 font-semibold">
-            Past vouchers
+            {t("rewards.past")}
           </h2>
           <ul className="divide-y divide-line">
             {vouchers
@@ -137,10 +147,10 @@ export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rew
               .map((v) => (
                 <li key={v.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                   <span>
-                    {v.reward?.name ?? "Reward"}
+                    {v.reward?.name ?? t("common.reward")}
                     <span className="block text-xs text-subtle">{day.format(new Date(v.created_at))}</span>
                   </span>
-                  <span className="badge badge-neutral">{STATUS[v.status] ?? v.status}</span>
+                  <span className="badge badge-neutral">{STATUS[v.status] ? t(STATUS[v.status]) : v.status}</span>
                 </li>
               ))}
           </ul>

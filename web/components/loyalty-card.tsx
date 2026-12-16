@@ -8,6 +8,7 @@ export function LoyaltyCard({
   rate,
   footer,
   progress,
+  labels = { points: "Points", progress: "Progress to your next milestone", worth: "Worth about {amount} off" },
 }: {
   shop: string;
   holder?: string;
@@ -16,7 +17,10 @@ export function LoyaltyCard({
   rate: string;
   footer?: string;
   progress?: { label: string; pct: number };
+  // translated text; worth keeps an {amount} placeholder for the highlighted figure
+  labels?: { points: string; progress: string; worth: string };
 }) {
+  const [worthBefore, worthAfter = ""] = labels.worth.split("{amount}");
   return (
     <div className="relative overflow-hidden rounded-[var(--radius-art)] bg-accent text-on-accent shadow-[0_10px_30px_-12px_rgb(43_57_144/0.55)]">
       {/* faint garland of marigold dots along the top edge */}
@@ -37,14 +41,14 @@ export function LoyaltyCard({
           </div>
         </div>
         <div>
-          <p className="text-xs text-[#c9cdf0]">Points</p>
+          <p className="text-xs text-[#c9cdf0]">{labels.points}</p>
           <p className="figure text-[64px] leading-[0.95] text-points">{points}</p>
         </div>
         {progress && (
           <div className="flex flex-col gap-1.5">
             <div
               role="progressbar"
-              aria-label="Progress to your next milestone"
+              aria-label={labels.progress}
               aria-valuenow={Math.round(progress.pct)}
               aria-valuemin={0}
               aria-valuemax={100}
@@ -58,7 +62,9 @@ export function LoyaltyCard({
       </div>
       <div className="stub-notch flex items-center justify-between gap-3 border-t border-dashed border-white/30 bg-accent-hover px-5 py-3 [--stub-bg:var(--color-bg)]">
         <p className="text-sm">
-          Worth about <span className="font-semibold text-points">{worth}</span> off
+          {worthBefore}
+          <span className="font-semibold text-points">{worth}</span>
+          {worthAfter}
         </p>
         <p className="text-xs text-[#c9cdf0]">{rate}</p>
       </div>

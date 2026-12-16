@@ -73,6 +73,12 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 - At the till, owners and admins can date a bill any time in the past. Other staff can date it at most 1 day back, and never in the future.
 - `record_order` (CSV import) is for owners and admins only, and refuses a suspended shop.
 
+## Language (migration 20261216190000)
+
+- Customer pages (`/m/<slug>/*`) and sign-in are translated through `web/lib/i18n` (`en.ts` holds every string; other languages must have the same keys and placeholders, checked by Vitest). Staff pages stay English, and so do messages raised in SQL and text the shop writes (offers, inbox, reward names).
+- The language is the customer's saved choice (`customers.preferred_language`, or the `rc-lang` cookie), then the browser's Accept-Language, then the shop's `default_language`, then English.
+- Dates keep Latin digits in every language. The language switch on the card's Settings tab appears once a second language is complete.
+
 ## Customers and identity
 
 - A customer is one global person (`customers`) with one membership per merchant; balances never merge across merchants.

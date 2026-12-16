@@ -1,4 +1,5 @@
 import { formatMoney } from "./money";
+import { translator, type T } from "./i18n";
 
 export type Reward = {
   id: string;
@@ -12,8 +13,9 @@ export type Reward = {
   active: boolean;
 };
 
-export function rewardSummary(r: Pick<Reward, "kind" | "value">, currency: string): string {
-  if (r.kind === "percent_off") return `${r.value ?? 0}% off the bill`;
-  if (r.kind === "amount_off") return `${formatMoney(r.value ?? 0, currency)} off the bill`;
-  return r.value ? `Free item (worth ${formatMoney(r.value, currency)})` : "Free item";
+// English by default (dashboard); customer pages pass their translator.
+export function rewardSummary(r: Pick<Reward, "kind" | "value">, currency: string, t: T = translator("en")): string {
+  if (r.kind === "percent_off") return t("rewards.percentOff", { value: r.value ?? 0 });
+  if (r.kind === "amount_off") return t("rewards.amountOff", { amount: formatMoney(r.value ?? 0, currency) });
+  return r.value ? t("rewards.freeItemWorth", { amount: formatMoney(r.value, currency) }) : t("rewards.freeItem");
 }

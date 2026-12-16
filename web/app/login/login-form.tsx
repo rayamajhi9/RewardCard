@@ -5,10 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { FormMessage } from "@/components/ui/form-message";
+import { useT } from "@/lib/i18n/client";
 
 // Email one-time code sign-in, for staff and customers alike.
 export default function LoginForm() {
   const router = useRouter();
+  const t = useT();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [email, setEmail] = useState("");
@@ -49,6 +51,7 @@ export default function LoginForm() {
     router.refresh();
   }
 
+  const [sentBefore, sentAfter = ""] = t("login.checkBody").split("{email}");
   const spinner = <Loader2 aria-hidden size={16} className="animate-spin motion-reduce:animate-none" />;
 
   return (
@@ -56,12 +59,12 @@ export default function LoginForm() {
       {step === "email" ? (
         <form onSubmit={sendCode} className="flex flex-col gap-4">
           <div>
-            <h1 className="text-xl font-semibold">Sign in</h1>
-            <p className="mt-1 text-sm text-muted">We&apos;ll email you a code. New here? The same step creates your account.</p>
+            <h1 className="text-xl font-semibold">{t("login.title")}</h1>
+            <p className="mt-1 text-sm text-muted">{t("login.intro")}</p>
           </div>
           <div>
             <label className="label" htmlFor="email">
-              Email
+              {t("login.email")}
             </label>
             <input
               id="email"
@@ -77,20 +80,22 @@ export default function LoginForm() {
           {error && <FormMessage tone="error">{error}</FormMessage>}
           <button className="btn min-h-11" disabled={busy}>
             {busy ? spinner : <Mail aria-hidden size={16} />}
-            {busy ? "Sending…" : "Email me a code"}
+            {busy ? t("login.sending") : t("login.send")}
           </button>
         </form>
       ) : (
         <form onSubmit={verify} className="flex flex-col gap-4">
           <div>
-            <h1 className="text-xl font-semibold">Check your email</h1>
+            <h1 className="text-xl font-semibold">{t("login.checkTitle")}</h1>
             <p className="mt-1 text-sm text-muted">
-              We sent a code to <span className="font-medium text-ink">{email}</span>. It can take a minute to arrive.
+              {sentBefore}
+              <span className="font-medium text-ink">{email}</span>
+              {sentAfter}
             </p>
           </div>
           <div>
             <label className="label" htmlFor="code">
-              Code
+              {t("login.code")}
             </label>
             <input
               id="code"
@@ -106,7 +111,7 @@ export default function LoginForm() {
           {error && <FormMessage tone="error">{error}</FormMessage>}
           <button className="btn min-h-11" disabled={busy}>
             {busy && spinner}
-            {busy ? "Checking…" : "Sign in"}
+            {busy ? t("login.checking") : t("login.submit")}
           </button>
           <button
             type="button"
@@ -117,7 +122,7 @@ export default function LoginForm() {
               setError(null);
             }}
           >
-            Use a different email
+            {t("login.otherEmail")}
           </button>
         </form>
       )}
