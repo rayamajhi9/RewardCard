@@ -280,9 +280,7 @@ begin
    where merchant_id = p_merchant;
   update merchants set plan = inv.plan where id = p_merchant and plan <> inv.plan;
   perform billing_event(p_merchant, 'billing.payment',
-                        format('%s %s via %s, ref %s', inv.currency,
-                               round(inv.amount_minor::numeric / currency_unit(inv.currency),
-                                     length(currency_unit(inv.currency)::text) - 1), p_method, ref), before,
+                        format('%s %s via %s, ref %s', inv.currency, inv.amount_minor, p_method, ref), before,
                         jsonb_build_object('plan', inv.plan, 'status', 'active', 'interval', inv.interval,
                                            'period_start', starts, 'period_end', ends, 'payment', pay.id,
                                            'invoice', 'RC-' || lpad(inv.number::text, 6, '0')), true);
