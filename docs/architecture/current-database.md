@@ -15,6 +15,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261216110000_member_search_kpis.sql` | `search_members` (name/email/phone search, sort, paging in SQL), `merchant_kpis` (Overview totals and daily sales, voided bills excluded) |
 | `20261216120000_staff_roles.sql` | Five roles (owner, admin, outlet_manager, cashier, staff; `manager` rows become `admin`), `can()` permission matrix, `staff_role()`, `staff_outlet()`, outlet-scoped sales/voids/bill reads, sales stamped with an outlet |
 | `20261216130000_merchant_profile.sql` | Merchant `status` (draft/active/suspended), country, legal name, contact, branding (`brand_color`, `logo_url`, `card_name`); owner/admin edit via `can('settings')`; `activate_merchant`; status checks in `commit_sale`, `join_merchant`, `enrol_member`, `check_in` |
+| `20261216140000_outlets.sql` | Outlet address, phone, email, time zone, currency (= shop's), status active/paused/closed (keeps `active` in step); outlet managers edit their own outlet; check-ins use the outlet's local day |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables
@@ -22,7 +23,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | Table | Key columns | Notes |
 |---|---|---|
 | `merchants` | `slug` (unique, citext), `status` draft/active/suspended, `country` ISO alpha-2, `legal_name`, `contact_email`, `contact_phone`, `brand_color`, `logo_url`, `card_name`, `currency` char(3) default NPR (fixed after setup), `timezone` default Asia/Kathmandu, `plan` (free/growth/plus), `balance_scope` (merchant/outlet), `max_redeem_pct`, `reward_value_loss` (warn/block) | The tenant |
-| `outlets` | `merchant_id`, `name`, `checkin_code` (unique), `active` | One "Main" outlet created per merchant |
+| `outlets` | `merchant_id`, `name`, `status` active/paused/closed (`active` mirrors it), `address` jsonb (line1, line2, city, region, postcode), `phone`, `email`, `timezone` (null = shop's), `currency` (must equal shop's), `checkin_code` (unique) | One "Main" outlet created per merchant |
 | `staff` | `merchant_id`, `user_id`, `outlet_id` (null = all; ignored for owner/admin), `role` owner/admin/outlet_manager/cashier/staff | unique (merchant, user); outlet must be the same shop's |
 | `customers` | `user_id` (unique), `email` (unique citext), `phone` (unique), `name`, `birthdate` | **Global** person, shared across merchants |
 | `tiers` | rank, thresholds, `points_per_currency_unit`, `earn_multiplier_pct` | Unused by code |
@@ -81,7 +82,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | Table | Read | Write |
 |---|---|---|
 | merchants | everyone (`true`) | update: `can('settings')` (owner/admin); `merchants_guard` blocks `plan`, `status` and `currency` changes by signed-in users |
-| outlets | staff | insert/update/delete: `can('outlets')` (owner/admin) |
+| outlets | staff | insert/update/delete: `can('outlets')` (owner/admin); update own outlet: outlet_manager |
 | staff | staff of the merchant | owner |
 | customers | self; staff of a merchant the customer belongs to | none (functions only) |
 | tiers | everyone | `can('programme')` |

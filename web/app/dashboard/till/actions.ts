@@ -72,6 +72,7 @@ export type CommitInput = {
   membership: string;
   grossMinor: number;
   ref: string;
+  outlet: string | null;
   reward: string | null;
   voucher: string | null;
   redeem: number;
@@ -102,7 +103,7 @@ export async function commitSale(
     p_voucher: input.voucher,
     p_redeem_points: input.redeem,
     p_quote_hash: input.quoteHash,
-    p_outlet: null,
+    p_outlet: input.outlet,
     p_ordered_at: orderedAt,
   });
   if (error) {
