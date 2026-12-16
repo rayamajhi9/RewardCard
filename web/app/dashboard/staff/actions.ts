@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { notifyStaffInvite } from "@/lib/providers/notifier";
 import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 
@@ -12,7 +14,7 @@ const text = (form: FormData, k: string, max: number) => String(form.get(k) ?? "
 // The database decides who may give which role (invite_staff, set_staff_role,
 // remove_staff); these actions only shape the input and pass its messages on.
 export async function inviteStaff(_: StaffResult, form: FormData): Promise<StaffResult> {
-  const { supabase, merchant, role } = await requireStaffMerchant();
+  const { supabase, merchant, role, user } = await requireStaffMerchant();
   if (!can(role, "staff")) return { error: "Your role can't invite staff." };
   const email = text(form, "email", 200).toLowerCase();
   const newRole = text(form, "role", 20);
@@ -27,7 +29,21 @@ export async function inviteStaff(_: StaffResult, form: FormData): Promise<Staff
   });
   if (error) return { error: error.message };
   revalidatePath("/dashboard/staff");
-  return { ok: `Invite saved. Ask ${email} to sign in at this site with that email within 7 days.` };
+  // the invite is saved either way; the email is a courtesy on top
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  const mail = await notifyStaffInvite({
+    merchantId: merchant.id,
+    email,
+    shop: merchant.name,
+    role: newRole,
+    invitedBy: user.email ?? null,
+    siteUrl: process.env.SITE_URL || `${proto}://${host}`,
+  });
+  return mail.sent
+    ? { ok: `Invite sent to ${email}. They join when they sign in with that email within 7 days.` }
+    : { ok: `Invite saved. Ask ${email} to sign in at this site with that email within 7 days.` };
 }
 
 export async function changeRole(_: StaffResult, form: FormData): Promise<StaffResult> {

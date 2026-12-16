@@ -61,6 +61,13 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 - `web/app/dashboard/till/till-form.tsx` (752 lines): the till UI, the largest component.
 - `web/app/globals.css`: design tokens. See `docs/design-system.md`.
 
+## Outgoing messages (`web/lib/providers/`)
+
+- `email.ts`: `EmailProvider`. Resend (`RESEND_API_KEY`, `EMAIL_FROM`) when the key is set, otherwise a log-only stand-in that records address and subject only. Sign-in codes still go through Supabase Auth's SMTP, not this.
+- `notifier.ts`: `notifyStaffInvite`, called after `invite_staff` succeeds. The invite is saved either way; the email carries a per-day idempotency key. Links use `SITE_URL`, or the request host.
+- `sms.ts`: `SmsProvider` interface with a log-only stand-in (no gateway chosen yet).
+- `payments.ts`: `PaymentProvider` interface for Phase 4; nothing calls it.
+
 ## What is single-tenant or missing today
 
 The schema is multi-merchant (every row has `merchant_id`, RLS is per merchant), but the app is not yet a multi-tenant product:
