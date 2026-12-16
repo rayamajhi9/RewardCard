@@ -349,8 +349,10 @@ export default function TillForm({
                   <X aria-hidden size={14} /> Change
                 </button>
               </div>
-              <p className="mt-2 text-4xl font-semibold tabular-nums text-ink">
-                {formatPoints(shown?.prior_points ?? member.points)} <span className="text-lg font-medium text-muted">pts</span>
+              <p className="mt-3 flex items-baseline gap-2 text-points-ink">
+                <span aria-hidden className="size-3 self-center rounded-full bg-points ring-1 ring-points-ink/30" />
+                <span className="figure text-[40px] leading-none">{formatPoints(shown?.prior_points ?? member.points)}</span>
+                <span className="text-base font-medium text-muted">pts</span>
               </p>
             </div>
           )}
@@ -380,7 +382,7 @@ export default function TillForm({
             <p className="mt-2 text-xs text-subtle">Enter moves to Confirm.</p>
             <details className="mt-3 text-sm">
               <summary className="cursor-pointer select-none py-1 text-muted hover:text-ink">
-                Bill no. and time <span className="text-subtle">· optional</span>
+                Bill no. and time <span className="text-subtle">(optional)</span>
               </summary>
               <div className="mt-2 grid gap-3">
                 <div>
@@ -402,13 +404,25 @@ export default function TillForm({
                       <label className="label" htmlFor="date">
                         Order date
                       </label>
-                      <input id="date" type="date" className="input" value={when.date} onChange={(e) => setWhen({ ...when, date: e.target.value })} />
+                      <input
+                        id="date"
+                        type="date"
+                        className="input"
+                        value={when.date}
+                        onChange={(e) => setWhen({ ...when, date: e.target.value })}
+                      />
                     </div>
                     <div>
                       <label className="label" htmlFor="time">
                         Time
                       </label>
-                      <input id="time" type="time" className="input" value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} />
+                      <input
+                        id="time"
+                        type="time"
+                        className="input"
+                        value={when.time}
+                        onChange={(e) => setWhen({ ...when, time: e.target.value })}
+                      />
                     </div>
                   </div>
                 ) : (
@@ -452,17 +466,27 @@ export default function TillForm({
               </div>
             ) : (
               <p className="rounded-[var(--radius-control)] border border-dashed border-line-input p-4 text-sm text-muted">
-                {!member ? "Find the customer, then enter the bill. Their rewards show here." : "Enter the bill to see what they can use."}
+                {!member
+                  ? "Find the customer, then enter the bill. Their rewards show here."
+                  : "Enter the bill to see what they can use."}
               </p>
             )
           ) : (
             <div className={`flex flex-col gap-5 transition-opacity ${quoting ? "opacity-60" : ""}`}>
               {(shown.vouchers.length > 0 || rewards.length > 0) && (
                 <div>
-                  <h3 className="label">Rewards · one per bill</h3>
+                  <h3 className="label">
+                    Rewards <span className="font-normal text-subtle">(one per bill)</span>
+                  </h3>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     {shown.vouchers.map((v) => (
-                      <VoucherCard key={v.id} v={v} selected={pick.voucher === v.id} money={money} onClick={() => toggleVoucher(v)} />
+                      <VoucherCard
+                        key={v.id}
+                        v={v}
+                        selected={pick.voucher === v.id}
+                        money={money}
+                        onClick={() => toggleVoucher(v)}
+                      />
                     ))}
                     {visibleRewards.map((r) => (
                       <RewardCard
@@ -499,9 +523,16 @@ export default function TillForm({
 
               <div>
                 <h3 className="label">
-                  Points discount <span className="normal-case">· {rate} pts = {money(100)}</span>
+                  Points discount{" "}
+                  <span className="font-normal text-subtle">
+                    ({rate} pts = {money(100)})
+                  </span>
                 </h3>
-                <div role="radiogroup" aria-label="Points to spend" className="grid grid-cols-5 overflow-hidden rounded-[var(--radius-control)] border border-line-input">
+                <div
+                  role="radiogroup"
+                  aria-label="Points to spend"
+                  className="grid grid-cols-5 overflow-hidden rounded-[var(--radius-control)] border border-line-input"
+                >
                   {(["none", "25", "50", "max", "custom"] as const).map((m) => (
                     <button
                       key={m}
@@ -511,7 +542,9 @@ export default function TillForm({
                       disabled={m !== "none" && m !== "custom" && shown.max_points === 0}
                       onClick={() => setMode(m)}
                       className={`min-h-11 border-l border-line-input text-sm first:border-l-0 transition-colors active:bg-line disabled:opacity-40 ${
-                        mode === m ? "bg-accent-soft font-semibold text-ink shadow-[inset_0_0_0_2px_var(--color-accent)]" : "bg-surface text-ink hover:bg-surface-muted"
+                        mode === m
+                          ? "bg-accent-soft font-semibold text-ink shadow-[inset_0_0_0_2px_var(--color-accent)]"
+                          : "bg-surface text-ink hover:bg-surface-muted"
                       }`}
                     >
                       {m === "none" ? "None" : m === "max" ? "Max" : m === "custom" ? "Custom" : `${m}%`}
@@ -539,7 +572,9 @@ export default function TillForm({
                         shown.reward_cost ? " (after the reward)" : ""
                       }. Spent in whole ${currency === "NPR" ? "rupees" : "units"}.`
                     : `Not enough points for a discount on this bill (${rate} pts = ${money(100)}).`}
-                  {mode === "custom" && requested > shown.points_redeemed && ` ${formatPoints(requested)} is more than this bill takes.`}
+                  {mode === "custom" &&
+                    requested > shown.points_redeemed &&
+                    ` ${formatPoints(requested)} is more than this bill takes.`}
                 </p>
               </div>
             </div>
@@ -548,49 +583,53 @@ export default function TillForm({
       </div>
 
       {/* ---------------------------------------------------- outcome */}
-      <section
-        aria-label="Total and confirm"
-        className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-10 rounded-[var(--radius-card)] border border-line bg-surface-muted p-3 sm:p-4 shadow-[var(--shadow-card)] lg:bottom-4"
-      >
-        <div className="flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-center">
-          <div className={`flex min-w-0 flex-1 flex-col gap-2 transition-opacity ${quoting ? "opacity-60" : ""}`}>
-            <p className="hidden text-sm text-ink sm:block" aria-live="polite">
-              {readback ?? <span className="text-muted">{blocker ?? "Working out the bill…"}</span>}
-            </p>
-            {shown && (
-              <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
-                <Figure label="Bill" value={money(shown.gross_minor)} wide />
-                {shown.reward_discount_minor > 0 && <Figure label="Reward" value={`−${money(shown.reward_discount_minor)}`} />}
-                {shown.points_discount_minor > 0 && <Figure label="Points" value={`−${money(shown.points_discount_minor)}`} />}
-                <Figure label="Pay" value={money(shown.net_minor)} big />
-                <Figure label="Earns" value={`+${formatPoints(shown.earned_total)} pts`} />
-                <Figure label="Balance after" value={`${formatPoints(shown.points_after)} pts`} wide />
-              </dl>
-            )}
-            {shown && shown.value_lost_minor > 0 && (
-              <p className="text-xs text-warning">The reward is worth {money(shown.value_lost_minor)} more than the bill; that part is lost.</p>
-            )}
-            {shown && shown.unlocks.length > 0 && (
-              <p className="text-xs text-success">After this visit: unlocks {shown.unlocks.map((u) => u.name).join(", ")}.</p>
-            )}
+      <div className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-10 drop-shadow-[0_6px_14px_rgb(27_31_59/0.16)] lg:bottom-4">
+        <section
+          aria-label="Total and confirm"
+          className="stub-top rounded-b-[var(--radius-panel)] bg-surface p-3 pt-5 sm:p-4 sm:pt-6"
+        >
+          <div className="flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-center">
+            <div className={`flex min-w-0 flex-1 flex-col gap-2 transition-opacity ${quoting ? "opacity-60" : ""}`}>
+              <p className="hidden text-sm text-ink sm:block" aria-live="polite">
+                {readback ?? <span className="text-muted">{blocker ?? "Working out the bill…"}</span>}
+              </p>
+              {shown && (
+                <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+                  <Figure label="Bill" value={money(shown.gross_minor)} wide />
+                  {shown.reward_discount_minor > 0 && <Figure label="Reward" value={`−${money(shown.reward_discount_minor)}`} />}
+                  {shown.points_discount_minor > 0 && <Figure label="Points" value={`−${money(shown.points_discount_minor)}`} />}
+                  <Figure label="Pay" value={money(shown.net_minor)} big />
+                  <Figure label="Earns" value={`+${formatPoints(shown.earned_total)} pts`} />
+                  <Figure label="Balance after" value={`${formatPoints(shown.points_after)} pts`} wide />
+                </dl>
+              )}
+              {shown && shown.value_lost_minor > 0 && (
+                <p className="text-xs text-warning">
+                  The reward is worth {money(shown.value_lost_minor)} more than the bill; that part is lost.
+                </p>
+              )}
+              {shown && shown.unlocks.length > 0 && (
+                <p className="text-xs text-success">After this visit: unlocks {shown.unlocks.map((u) => u.name).join(", ")}.</p>
+              )}
+            </div>
+            <button
+              ref={confirmRef}
+              type="button"
+              className="btn min-h-12 w-full text-base sm:min-h-14 lg:w-56"
+              disabled={!canConfirm}
+              onClick={confirm}
+            >
+              {saving ? (
+                <>
+                  <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" /> Saving…
+                </>
+              ) : (
+                <>Confirm{shown && !quoting ? ` · ${money(shown.net_minor)}` : ""}</>
+              )}
+            </button>
           </div>
-          <button
-            ref={confirmRef}
-            type="button"
-            className="btn min-h-12 w-full text-base sm:min-h-14 lg:w-56"
-            disabled={!canConfirm}
-            onClick={confirm}
-          >
-            {saving ? (
-              <>
-                <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" /> Saving…
-              </>
-            ) : (
-              <>Confirm{shown && !quoting ? ` · ${money(shown.net_minor)}` : ""}</>
-            )}
-          </button>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }
@@ -606,7 +645,9 @@ function Figure({ label, value, big, wide }: { label: string; value: string; big
   return (
     <div className={wide ? "hidden flex-col sm:flex" : "flex flex-col"}>
       <dt className="text-xs text-subtle">{label}</dt>
-      <dd className={big ? "text-2xl font-semibold text-ink" : "text-base font-semibold text-ink"}>{value}</dd>
+      <dd className={big ? "figure text-[28px] leading-tight text-ink" : "text-base font-semibold tabular-nums text-ink"}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -688,17 +729,19 @@ function VoucherCard({
       aria-pressed={selected}
       onClick={onClick}
       className={`flex min-h-28 flex-col items-start gap-1 rounded-[var(--radius-control)] border p-3 text-left text-sm transition-[background-color,transform] duration-100 active:translate-y-px ${
-        selected ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--color-accent)]" : "border-line-input bg-surface hover:bg-surface-muted"
+        selected
+          ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--color-accent)]"
+          : "border-line-input bg-surface hover:bg-surface-muted"
       }`}
     >
       <span className="flex items-center gap-1.5 font-semibold text-ink">
-        <Ticket aria-hidden size={14} /> {v.name}
+        <Ticket aria-hidden size={14} className="text-points-ink" /> {v.name}
       </span>
       <span className="text-muted">
         Voucher {v.code}
         {v.discount_minor > 0 ? ` · ${money(v.discount_minor)} off` : ""}
       </span>
-      <span className="text-xs text-success">Already paid for with points</span>
+      <span className="text-xs text-points-ink">Already paid for with points</span>
       {selected && <span className="mt-auto text-xs font-semibold text-ink">Selected · tap to remove</span>}
     </button>
   );
@@ -728,7 +771,10 @@ function LastSale({
     );
   const used = [s.reward_name, s.points_redeemed > 0 ? `${formatPoints(s.points_redeemed)} pts` : null].filter(Boolean);
   return (
-    <div role="status" className="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] bg-accent-soft p-3 text-sm text-ink">
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] bg-accent-soft p-3 text-sm text-ink"
+    >
       <CheckCircle2 aria-hidden size={20} className="shrink-0 text-success" />
       <p className="min-w-0 flex-1">
         <span className="font-medium">

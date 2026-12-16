@@ -1,29 +1,55 @@
-# RewardCard design system (v1, 2026-12-16)
+# RewardCard design system (v2, 2026-12-16)
 
-Tokens live in `web/app/globals.css` (CSS variables, mapped to Tailwind as `bg-surface`, `text-muted`, `text-subtle`, `border-line`, `border-line-input`, `bg-accent`, `text-on-accent`, `bg-accent-soft`, `text-danger`...). Accent is a placeholder green until branding is chosen. Icons: Lucide (open licence).
+Tokens live in `web/app/globals.css` as CSS variables mapped to Tailwind roles (`bg-surface`, `text-muted`, `bg-accent`, `bg-points`, `text-points-ink`, `bg-danger-soft`...). Use the roles, never raw hex or Tailwind palette colours. Icons: Lucide.
 
-## Contrast (WCAG AA, all pass)
+## Direction
+A counter tool for local shops in Nepal, plus a card customers carry on their phone. Two colours carry the identity, each with one job:
+
+| Token | Hex | Job |
+|---|---|---|
+| carbon (`accent`) | #2b3990 | The blue of carbon-copy receipts. Actions, links, selection, the member card face. |
+| marigold (`points`) | #f7b32b | Sayapatri garland colour. Points only: the dot beside a balance, progress bars, the card's figures. Always with ink text, or `points-ink` (#8a5300) for text on white. |
+| ink (`ink`) | #1b1f3b | Text. |
+| paper (`bg`) | #f2f3f6 | Page background; panels are white. |
+
+Status colours (danger, success, warning) come with a `-soft` background and are always paired with a word, never colour alone.
+
+## Type
+One family, Instrument Sans (variable, `wdth` 75 to 100). Body 14px in the dashboard, 15px on the member pages. `.figure` sets money and points in condensed tabular numerals at 80% width, like a printed receipt. Labels are sentence case; no all-caps labels. Voucher codes use the system monospace because staff read them character by character.
+
+## The stub
+The single decorative device: a perforated edge (`.stub-top`) or punched notches (`.stub-notch`, set `--stub-bg` to the colour behind). Used only on things that stand for value: the member card, vouchers, and the till's confirm bar. Don't add it elsewhere.
+
+## Contrast (WCAG AA)
 | Pair | Ratio |
 |---|---|
-| text on bg | 16.7 |
-| text-muted on surface / bg | 7.6 / 7.3 |
-| text-subtle on surface / bg | 4.8 / 4.6 |
-| on-accent on accent (buttons) | 5.5 |
-| accent on surface (links, active tab) | 5.5 |
-| accent-hover on accent-soft (active nav) | 7.3 |
-| danger on surface | 6.5 |
-| warning on warning-soft | 6.8 |
-| border-input on surface (controls, 3:1 needed) | 3.7 |
-Rule: don't put text-subtle on surface-muted (4.4); use text-muted there. Old `stone-400` rows (2.5:1) replaced with text-subtle.
+| ink on surface / paper | 16.1 / 14.6 |
+| muted on surface | 7.9 |
+| subtle on surface / paper | 5.6 / 5.0 |
+| carbon on surface, white on carbon | 10.0 |
+| ink on marigold | 8.8 |
+| marigold on carbon (card figures) | 5.5 |
+| points-ink on surface / points-soft | 6.3 / 5.8 |
+| danger on surface | 6.6 |
+| input border on surface (3:1 needed) | 3.4 |
 
-## Components
-- **Button (`.btn`)**: primary, accent fill. Min height 40px. States: hover accent-hover, focus-visible 2px accent outline, disabled 50% + not-allowed cursor, loading = label "Saving…".
-- **Quiet button (`.btn-quiet`)**: secondary, input-colour border. Same states.
-- **Input (`.input`)**: 40px, border-input, focus = accent border + soft ring. Error text below in `text-danger` with `role="alert"`.
-- **Number stepper (Till, points to redeem)**: text field with `inputMode="numeric"` so it can be cleared and typed; empty means 0 (placeholder "0"); minus/plus buttons step 10 (100 above 1,000), clamp to the bill's max; selects all on focus; over-max shows an alert and clamps on blur. Browser spin arrows not used.
-- **Card (`.card`)**, **Table (`.table`)**, **Label (`.label`)**, **Page title (`.page-title`)**.
-- **Dashboard nav**: from 1024px a fixed 15rem left sidebar, grouped Counter / Program / Data, Lucide icons, active item = accent-soft background + `aria-current="page"`, "Record an order" primary button on top, customer page link, email and sign out at the bottom. Below 1024px: sticky top bar with Menu button opening a right drawer (Escape or backdrop closes), plus a bottom dock with Overview, Till, Customers, Vouchers.
-- **Member tab bar**: fixed bottom bar, 5 tabs (Card, Rewards, Inbox, Top 10, Settings) with icons, active = accent colour + top indicator, unread count badge on Inbox with screen-reader text. Sticky header with merchant initial and name.
+## Radius and elevation
+Radius follows hierarchy: controls 6px, panels 10px, the member card 16px. Panels use a 1px rule, no shadow. Only things that float (dialogs, menus, toasts, drawer, the sticky till bar) get `--shadow-float`.
 
-## Not done yet
-No Radix/shadcn base and no /design showcase route; primitives are Tailwind classes. Brand colour and logo wait for replica-brand.
+## Components (`web/components/ui/`)
+- **Buttons**: `.btn` (primary), `.btn-quiet` (secondary), `.btn-ghost`, `.btn-danger`, size modifier `.btn-sm`. 40px tall by default; pressed state nudges 1px; disabled 50%.
+- **SubmitButton**: shows a spinner and pending label inside any `<form action>`.
+- **ActionButton**: runs a server action from a row, optionally after a confirmation `Dialog`, and reports the result as a toast instead of breaking the page. Use for every destructive or irreversible row action (cancel voucher, end offer, remove rule, mark used, hide reward).
+- **Dialog**: native `<dialog>` (focus trap, Escape, backdrop click). Create/edit forms for rewards, offers and rule rows open in one.
+- **Toast** (`useToast`): short confirmation after an action; errors stay until dismissed.
+- **PageHeader**: breadcrumb (nested or grouped pages), title, description, page actions on the right.
+- **Stat / StatGroup**: figures sharing one panel, split by rules.
+- **BarChart**: server-rendered daily bars with a screen-reader table.
+- **EmptyState**, **FormMessage** (inline result under a form), **Progress**, **Points** (marigold dot + figure + "pts"), **Menu** (dropdown with arrow keys), **CopyButton**.
+- **Tables**: `.table`; add `.table-stack` and `data-label` on each `<td>` so rows become labelled stacks below 768px. Wrap in `overflow-x-auto`. `cell-lead` marks the row's title cell, `cell-actions` its buttons.
+- **Forms**: `.input` (also `select.input` with its own chevron), `.label` sentence case, `.hint`, `input.check` for checkboxes. Numeric inputs staff type into use text + `inputMode="numeric"`.
+
+## Layout
+- Dashboard: fixed 15rem sidebar from 1024px (grouped Counter / Program / Data, "Record an order" on top, account menu at the foot). Below 1024px: top bar with a Menu drawer and a bottom dock (Overview, Till, Customers, Vouchers).
+- Member pages: sticky header, 28rem column, bottom tab bar (Card, Rewards, Inbox, Top 10, Settings).
+- Every dashboard route has a `loading.tsx` skeleton; dashboard and member routes have an `error.tsx` with Try again.

@@ -1,42 +1,83 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { createMerchant } from "./actions";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { FormMessage } from "@/components/ui/form-message";
+
+const toSlug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
 
 export default function SetupForm() {
   const [error, action, pending] = useActionState(createMerchant, null);
+  const [name, setName] = useState("");
+  const [slug, setSlug] = useState("");
+  const [touched, setTouched] = useState(false);
+  const shown = touched ? slug : toSlug(name);
   return (
-    <form action={action} className="card mt-6 flex flex-col gap-4">
+    <form action={action} className="panel panel-pad flex flex-col gap-4">
       <div>
         <label className="label" htmlFor="name">
           Business name
         </label>
-        <input id="name" name="name" required className="input" />
+        <input
+          id="name"
+          name="name"
+          required
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          autoFocus
+        />
       </div>
       <div>
         <label className="label" htmlFor="slug">
-          Link name for customers
+          Link for customers
         </label>
-        <input id="slug" name="slug" required pattern="[a-z0-9\-]{3,40}" className="input" placeholder="my-cafe" />
-        <p className="mt-1 text-xs text-stone-500">Customers will open /m/your-link-name.</p>
+        <div className="flex items-stretch">
+          <span className="flex items-center rounded-l-[var(--radius-control)] border border-r-0 border-line-input bg-surface-muted px-3 text-sm text-subtle">
+            /m/
+          </span>
+          <input
+            id="slug"
+            name="slug"
+            required
+            pattern="[a-z0-9\-]{3,40}"
+            className="input rounded-l-none"
+            placeholder="my-cafe"
+            value={shown}
+            onChange={(e) => {
+              setTouched(true);
+              setSlug(e.target.value.toLowerCase());
+            }}
+            aria-describedby="slug-hint"
+          />
+        </div>
+        <p id="slug-hint" className="hint">
+          3 to 40 lowercase letters, numbers or dashes. Customers open this to join.
+        </p>
       </div>
       <div>
         <label className="label" htmlFor="currency">
           Currency
         </label>
         <select id="currency" name="currency" className="input" defaultValue="NPR">
-          <option>NPR</option>
-          <option>USD</option>
-          <option>INR</option>
-          <option>EUR</option>
-          <option>GBP</option>
-          <option>AUD</option>
+          <option value="NPR">NPR, Nepalese rupee</option>
+          <option value="USD">USD, US dollar</option>
+          <option value="INR">INR, Indian rupee</option>
+          <option value="EUR">EUR, euro</option>
+          <option value="GBP">GBP, British pound</option>
+          <option value="AUD">AUD, Australian dollar</option>
         </select>
       </div>
-      <button className="btn" disabled={pending}>
-        {pending ? "Creating…" : "Create program"}
-      </button>
-      {error && <p className="text-sm text-red-700">{error}</p>}
+      {error && <FormMessage tone="error">{error}</FormMessage>}
+      <SubmitButton pending={pending} pendingLabel="Creating…">
+        Create program
+      </SubmitButton>
     </form>
   );
 }

@@ -1,7 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { giveReward } from "../actions";
+import { Dialog } from "@/components/ui/dialog";
+import { useToast } from "@/components/ui/toast";
 
 export default function GiveReward({
   membership,
@@ -16,35 +19,46 @@ export default function GiveReward({
 }) {
   const [result, action, pending] = useActionState(giveReward, null);
   const [asking, setAsking] = useState(false);
+  const toast = useToast();
+  const titleId = useId();
+  const shown = useRef<typeof result>(null);
+
+  useEffect(() => {
+    if (!result || shown.current === result) return;
+    shown.current = result;
+    if (result.code) toast(`Claimed ${name}. Voucher code ${result.code}.`);
+  }, [result, name, toast]);
+
   return (
-    <form action={action} onSubmit={() => setAsking(false)} className="flex flex-col items-end gap-1">
-      <input type="hidden" name="membership" value={membership} />
-      <input type="hidden" name="reward" value={reward} />
-      {asking ? (
-        <div className="flex items-center gap-2">
-          <span className="text-sm">
-            Use {cost} pts for {name}?
-          </span>
-          <button className="btn">Yes</button>
-          <button type="button" className="btn-quiet" onClick={() => setAsking(false)}>
-            No
-          </button>
-        </div>
-      ) : (
-        <button type="button" className="btn" disabled={pending} onClick={() => setAsking(true)}>
-          {pending ? "Claiming…" : "Claim for customer"}
-        </button>
-      )}
+    <div className="flex flex-col items-end gap-1">
+      <button type="button" className="btn btn-sm" disabled={pending} onClick={() => setAsking(true)}>
+        {pending && <Loader2 aria-hidden size={14} className="animate-spin motion-reduce:animate-none" />}
+        {pending ? "Claiming…" : "Claim for customer"}
+      </button>
       {result?.error && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-xs font-medium text-danger">
           {result.error}
         </p>
       )}
-      {result?.code && !pending && (
-        <p role="status" className="text-sm text-emerald-800">
-          Voucher code <span className="font-mono font-semibold tracking-widest">{result.code}</span>
+      <Dialog open={asking} onClose={() => setAsking(false)} title={`Claim ${name}?`} labelledBy={titleId}>
+        <p className="text-sm text-muted">
+          This takes {cost} points from the customer now and makes a voucher they can use today or later.
         </p>
-      )}
-    </form>
+        <form
+          action={action}
+          onSubmit={() => setAsking(false)}
+          className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
+        >
+          <input type="hidden" name="membership" value={membership} />
+          <input type="hidden" name="reward" value={reward} />
+          <button type="button" className="btn-quiet" onClick={() => setAsking(false)}>
+            Not now
+          </button>
+          <button className="btn" autoFocus>
+            Use {cost} pts
+          </button>
+        </form>
+      </Dialog>
+    </div>
   );
 }

@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         email={user.email ?? ""}
         hasMerchant={Boolean(merchant)}
       />
-      <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 lg:px-10 lg:py-10 print:p-0">
+      <main id="main" className="mx-auto max-w-7xl px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12 print:p-0">
         {children}
       </main>
     </div>

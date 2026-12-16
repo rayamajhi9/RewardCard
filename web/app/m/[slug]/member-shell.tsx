@@ -13,13 +13,16 @@ type TabPath = "" | "/rewards" | "/inbox" | "/leaderboard" | "/settings";
 
 function Header({ name }: { name: string }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-surface/95 backdrop-blur">
-      <div className="mx-auto flex max-w-md items-center gap-2 px-5 py-3">
-        <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-sm font-semibold text-on-accent">
+    <header className="sticky top-0 z-20 border-b border-line bg-surface">
+      <div className="mx-auto flex max-w-md items-center gap-2.5 px-5 py-3">
+        <span
+          aria-hidden
+          className="grid size-8 place-items-center rounded-[var(--radius-control)] bg-accent text-sm font-semibold text-on-accent"
+        >
           {name.slice(0, 1).toUpperCase()}
         </span>
         <p className="truncate font-semibold">{name}</p>
-        <span className="ml-auto text-xs font-medium uppercase tracking-wide text-subtle">Rewards</span>
+        <span className="ml-auto text-xs text-subtle">Rewards</span>
       </div>
     </header>
   );
@@ -29,7 +32,7 @@ export function Shell({ name, children }: { name: string; children: React.ReactN
   return (
     <div className="min-h-screen">
       <Header name={name} />
-      <main className="mx-auto flex max-w-md flex-col gap-5 px-5 py-6">{children}</main>
+      <main className="mx-auto flex max-w-md flex-col gap-5 px-5 py-6 text-[15px]">{children}</main>
     </div>
   );
 }
@@ -51,10 +54,10 @@ export function MemberShell({
   return (
     <div className="min-h-screen">
       <Header name={name} />
-      <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-6 pb-28">
+      <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5 pb-28 text-[15px]">
         {children}
         <form action="/auth/signout" method="post" className="text-center">
-          <button className="text-sm text-muted underline hover:text-ink">Sign out</button>
+          <button className="btn-ghost text-sm">Sign out</button>
         </form>
       </main>
       <nav
@@ -73,7 +76,7 @@ export function MemberShell({
                     isActive ? "text-accent" : "text-muted hover:text-ink"
                   }`}
                 >
-                  {isActive && <span aria-hidden className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent" />}
+                  {isActive && <span aria-hidden className="absolute inset-x-5 top-0 h-[3px] rounded-b bg-accent" />}
                   <span className="relative">
                     <Icon aria-hidden size={20} strokeWidth={isActive ? 2.25 : 1.75} />
                     {path === "/inbox" && unread > 0 && (

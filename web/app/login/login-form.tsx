@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { Loader2, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { FormMessage } from "@/components/ui/form-message";
 
 // Email one-time code sign-in, for staff and customers alike.
 export default function LoginForm() {
@@ -33,57 +35,86 @@ export default function LoginForm() {
     setBusy(true);
     setError(null);
     const { error } = await createClient().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
-    setBusy(false);
-    if (error) return setError(error.message);
+    if (error) {
+      setBusy(false);
+      return setError(error.message);
+    }
     router.replace(next);
     router.refresh();
   }
 
+  const spinner = <Loader2 aria-hidden size={16} className="animate-spin motion-reduce:animate-none" />;
+
   return (
-    <div className="card">
-      <h1 className="text-xl font-semibold">Sign in</h1>
+    <div className="panel p-6">
       {step === "email" ? (
-        <form onSubmit={sendCode} className="mt-4 flex flex-col gap-3">
-          <label className="label" htmlFor="email">
-            Email
-          </label>
-          <input
-            id="email"
-            type="email"
-            required
-            autoComplete="email"
-            className="input"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <button className="btn" disabled={busy}>
+        <form onSubmit={sendCode} className="flex flex-col gap-4">
+          <div>
+            <h1 className="text-xl font-semibold">Sign in</h1>
+            <p className="mt-1 text-sm text-muted">We&apos;ll email you a code. New here? The same step creates your account.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="email">
+              Email
+            </label>
+            <input
+              id="email"
+              type="email"
+              required
+              autoComplete="email"
+              autoFocus
+              className="input min-h-11"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+          <button className="btn min-h-11" disabled={busy}>
+            {busy ? spinner : <Mail aria-hidden size={16} />}
             {busy ? "Sending…" : "Email me a code"}
           </button>
         </form>
       ) : (
-        <form onSubmit={verify} className="mt-4 flex flex-col gap-3">
-          <p className="text-sm text-stone-600">We sent a code to {email}.</p>
-          <label className="label" htmlFor="code">
-            Code
-          </label>
-          <input
-            id="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            required
-            className="input tracking-widest"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-          <button className="btn" disabled={busy}>
+        <form onSubmit={verify} className="flex flex-col gap-4">
+          <div>
+            <h1 className="text-xl font-semibold">Check your email</h1>
+            <p className="mt-1 text-sm text-muted">
+              We sent a code to <span className="font-medium text-ink">{email}</span>. It can take a minute to arrive.
+            </p>
+          </div>
+          <div>
+            <label className="label" htmlFor="code">
+              Code
+            </label>
+            <input
+              id="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              required
+              autoFocus
+              className="input min-h-12 text-center font-mono text-xl tracking-[0.4em]"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\s/g, ""))}
+            />
+          </div>
+          {error && <FormMessage tone="error">{error}</FormMessage>}
+          <button className="btn min-h-11" disabled={busy}>
+            {busy && spinner}
             {busy ? "Checking…" : "Sign in"}
           </button>
-          <button type="button" className="text-sm text-stone-500 underline" onClick={() => setStep("email")}>
+          <button
+            type="button"
+            className="btn-ghost self-center"
+            onClick={() => {
+              setStep("email");
+              setCode("");
+              setError(null);
+            }}
+          >
             Use a different email
           </button>
         </form>
       )}
-      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
     </div>
   );
 }

@@ -1,70 +1,122 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import { saveReward } from "./actions";
 import type { Reward } from "@/lib/rewards";
+import { Dialog } from "@/components/ui/dialog";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { FormMessage } from "@/components/ui/form-message";
+import { useToast } from "@/components/ui/toast";
 
-export default function RewardForm({ reward, currency }: { reward?: Reward; currency: string }) {
-  const [open, setOpen] = useState(!reward);
+// "Add reward" and "Edit" both open this form in a dialog.
+export default function RewardDialog({
+  reward,
+  currency,
+  variant = "edit",
+}: {
+  reward?: Reward;
+  currency: string;
+  variant?: "add" | "edit" | "empty";
+}) {
+  const [open, setOpen] = useState(false);
+  const titleId = useId();
+  return (
+    <>
+      {variant === "edit" ? (
+        <button type="button" className="btn-quiet btn-sm" onClick={() => setOpen(true)}>
+          <Pencil aria-hidden size={14} /> Edit
+        </button>
+      ) : (
+        <button type="button" className="btn" onClick={() => setOpen(true)}>
+          <Plus aria-hidden size={16} /> {variant === "empty" ? "Add your first reward" : "Add reward"}
+        </button>
+      )}
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={reward ? `Edit ${reward.name}` : "Add a reward"}
+        labelledBy={titleId}
+      >
+        {open && <RewardForm reward={reward} currency={currency} onDone={() => setOpen(false)} />}
+      </Dialog>
+    </>
+  );
+}
+
+function RewardForm({ reward, currency, onDone }: { reward?: Reward; currency: string; onDone: () => void }) {
   const [kind, setKind] = useState(reward?.kind ?? "item");
+  const toast = useToast();
   const [error, action, pending] = useActionState(async (prev: string | null, form: FormData) => {
     const r = await saveReward(prev, form);
-    if (!r && reward) setOpen(false);
+    if (!r) {
+      toast(reward ? `Saved ${String(form.get("name"))}.` : `Added ${String(form.get("name"))}. Customers can claim it now.`);
+      onDone();
+    }
     return r;
   }, null);
-  if (!open)
-    return (
-      <button className="btn-quiet" onClick={() => setOpen(true)}>
-        Edit
-      </button>
-    );
+  const id = (f: string) => `${f}-${reward?.id ?? "new"}`;
   const valueDefault =
     reward?.kind === "percent_off" ? (reward.value ? String(reward.value) : "") : reward?.value ? String(reward.value / 100) : "";
   return (
-    <form action={action} className="grid gap-3 md:grid-cols-6">
+    <form action={action} className="grid gap-4 sm:grid-cols-2">
       {reward && <input type="hidden" name="id" value={reward.id} />}
-      <div className="md:col-span-2">
-        <label className="label" htmlFor={`name-${reward?.id ?? "new"}`}>
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor={id("name")}>
           Name
         </label>
-        <input id={`name-${reward?.id ?? "new"}`} name="name" required defaultValue={reward?.name} className="input" />
+        <input
+          id={id("name")}
+          name="name"
+          required
+          defaultValue={reward?.name}
+          className="input"
+          placeholder="Free coffee"
+          autoFocus
+        />
       </div>
       <div>
-        <label className="label" htmlFor={`kind-${reward?.id ?? "new"}`}>
-          Type
+        <label className="label" htmlFor={id("kind")}>
+          What they get
         </label>
         <select
-          id={`kind-${reward?.id ?? "new"}`}
+          id={id("kind")}
           name="kind"
           className="input"
           value={kind}
           onChange={(e) => setKind(e.target.value as Reward["kind"])}
         >
-          <option value="item">Free item</option>
+          <option value="item">A free item</option>
           <option value="percent_off">% off the bill</option>
-          <option value="amount_off">Amount off the bill</option>
+          <option value="amount_off">An amount off the bill</option>
         </select>
       </div>
       <div>
-        <label className="label" htmlFor={`value-${reward?.id ?? "new"}`}>
-          {kind === "percent_off" ? "Percent" : kind === "amount_off" ? `Amount (${currency})` : `Item price (${currency})`}
+        <label className="label" htmlFor={id("value")}>
+          {kind === "percent_off"
+            ? "Percent off"
+            : kind === "amount_off"
+              ? `Amount off (${currency})`
+              : `Item price (${currency})`}
         </label>
         <input
-          id={`value-${reward?.id ?? "new"}`}
+          id={id("value")}
           name="value"
           key={kind}
+          required={kind !== "item"}
           defaultValue={kind === reward?.kind ? valueDefault : ""}
           placeholder={kind === "item" ? "Optional" : undefined}
           inputMode="decimal"
           className="input"
         />
+        {kind === "item" && <p className="hint">With a price, the till takes it off the bill.</p>}
       </div>
       <div>
-        <label className="label" htmlFor={`pts-${reward?.id ?? "new"}`}>
+        <label className="label" htmlFor={id("pts")}>
           Points needed
         </label>
         <input
-          id={`pts-${reward?.id ?? "new"}`}
+          id={id("pts")}
           name="points_cost"
           required
           inputMode="numeric"
@@ -73,11 +125,11 @@ export default function RewardForm({ reward, currency }: { reward?: Reward; curr
         />
       </div>
       <div>
-        <label className="label" htmlFor={`stock-${reward?.id ?? "new"}`}>
+        <label className="label" htmlFor={id("stock")}>
           Stock
         </label>
         <input
-          id={`stock-${reward?.id ?? "new"}`}
+          id={id("stock")}
           name="stock"
           inputMode="numeric"
           placeholder="Unlimited"
@@ -86,11 +138,11 @@ export default function RewardForm({ reward, currency }: { reward?: Reward; curr
         />
       </div>
       <div>
-        <label className="label" htmlFor={`minbill-${reward?.id ?? "new"}`}>
-          Min. bill ({currency})
+        <label className="label" htmlFor={id("minbill")}>
+          Minimum bill ({currency})
         </label>
         <input
-          id={`minbill-${reward?.id ?? "new"}`}
+          id={id("minbill")}
           name="min_bill"
           inputMode="decimal"
           placeholder="None"
@@ -98,23 +150,25 @@ export default function RewardForm({ reward, currency }: { reward?: Reward; curr
           className="input"
         />
       </div>
-      <div className="md:col-span-4">
-        <label className="label" htmlFor={`desc-${reward?.id ?? "new"}`}>
-          Description for customers
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor={id("desc")}>
+          Description for customers <span className="text-subtle">(optional)</span>
         </label>
-        <input id={`desc-${reward?.id ?? "new"}`} name="description" defaultValue={reward?.description ?? ""} className="input" />
+        <textarea id={id("desc")} name="description" rows={2} defaultValue={reward?.description ?? ""} className="input" />
       </div>
-      <div className="flex items-end gap-2">
-        <button className="btn" disabled={pending}>
-          {reward ? "Save" : "Add reward"}
+      {error && (
+        <div className="sm:col-span-2">
+          <FormMessage tone="error">{error}</FormMessage>
+        </div>
+      )}
+      <div className="flex flex-col-reverse gap-2 sm:col-span-2 sm:flex-row sm:justify-end">
+        <button type="button" className="btn-quiet" onClick={onDone}>
+          Cancel
         </button>
-        {reward && (
-          <button type="button" className="btn-quiet" onClick={() => setOpen(false)}>
-            Cancel
-          </button>
-        )}
+        <SubmitButton pending={pending} pendingLabel="Saving…">
+          {reward ? "Save changes" : "Add reward"}
+        </SubmitButton>
       </div>
-      {error && <p className="text-sm text-red-700 md:col-span-6">{error}</p>}
     </form>
   );
 }

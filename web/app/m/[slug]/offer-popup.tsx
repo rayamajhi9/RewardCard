@@ -27,16 +27,19 @@ export default function OfferPopup({ id, title, body }: { id: string; title: str
       ref={ref}
       onCancel={close}
       aria-labelledby="offer-popup-title"
-      className="m-auto w-[min(24rem,90vw)] rounded-2xl p-6 backdrop:bg-black/40"
+      className="m-auto w-[min(24rem,calc(100vw-2rem))] overflow-hidden rounded-[var(--radius-art)] bg-surface p-0 text-ink shadow-[var(--shadow-float)] backdrop:bg-ink/45"
     >
-      <p className="label">Offer</p>
-      <h2 id="offer-popup-title" className="text-xl font-semibold">
-        {title}
-      </h2>
-      {body && <p className="mt-2 whitespace-pre-line text-sm text-stone-600">{body}</p>}
-      <button className="btn mt-5 w-full" onClick={close} autoFocus>
-        Got it
-      </button>
+      <div aria-hidden className="h-2 bg-points" />
+      <div className="flex flex-col gap-2 p-6">
+        <p className="text-sm font-medium text-points-ink">New offer</p>
+        <h2 id="offer-popup-title" className="text-xl font-semibold">
+          {title}
+        </h2>
+        {body && <p className="text-sm whitespace-pre-line text-muted">{body}</p>}
+        <button className="btn mt-4 min-h-11 w-full" onClick={close} autoFocus>
+          Got it
+        </button>
+      </div>
     </dialog>
   );
 }

@@ -1,37 +1,51 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Components use these roles (bg-surface, text-muted,
- * bg-accent...), never raw hex. Contrast for every pair is listed in
- * replica/design/components.md; all pass WCAG AA.
+ * RewardCard design tokens (v2, 2026-12-16).
+ *
+ * Two colours carry the identity:
+ *   carbon   - the blue of carbon-copy receipts; actions, links, selection.
+ *   marigold - the sayapatri garland colour; used only for points.
+ * Everything else is neutral ink on cool paper. Components use the roles
+ * below (bg-surface, text-muted, bg-accent, bg-points...), never raw hex.
+ * Contrast for every pair is in docs/design-system.md; all pass WCAG AA.
  */
 :root {
-  --color-bg: #fafaf9;
+  --color-bg: #f2f3f6; /* paper */
   --color-surface: #ffffff;
-  --color-surface-muted: #f5f5f4;
-  --color-border: #e7e5e4;
-  --color-border-input: #8a847f; /* 3.7:1 on surface, meets 3:1 for controls */
-  --color-text: #1c1917;
-  --color-text-muted: #57534e; /* 7.6:1 */
-  --color-text-subtle: #78716c; /* 4.8:1 on surface, 4.6:1 on bg */
-  --color-accent: #047857; /* brand placeholder; replica-brand sets the real one */
-  --color-accent-hover: #065f46;
-  --color-accent-soft: #ecfdf5;
+  --color-surface-muted: #f6f7f9;
+  --color-border: #dfe1ea; /* rules between things */
+  --color-border-input: #858aa3; /* 3.4:1 on surface, meets 3:1 for controls */
+  --color-text: #1b1f3b; /* ink */
+  --color-text-muted: #4a5070; /* 7.9:1 */
+  --color-text-subtle: #5f6482; /* 5.6:1 on surface, 5.0:1 on paper */
+  --color-accent: #2b3990; /* carbon, 10:1 */
+  --color-accent-hover: #22307a;
+  --color-accent-soft: #e8eaf6;
   --color-on-accent: #ffffff;
-  --color-danger: #b91c1c;
-  --color-success: #047857;
-  --color-warning: #92400e;
-  --color-warning-soft: #fffbeb;
+  --color-points: #f7b32b; /* marigold, always with ink text */
+  --color-points-soft: #fef3dc;
+  --color-points-ink: #8a5300; /* points text on white, 6.3:1 */
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-success: #11704a;
+  --color-success-soft: #e6f4ed;
+  --color-warning: #8a4b00;
+  --color-warning-soft: #fff4e0;
 
-  --radius-control: 0.5rem;
-  --radius-card: 0.75rem;
-  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.06);
-  --shadow-dock: 0 -1px 0 rgb(28 25 23 / 0.06), 0 -4px 16px rgb(28 25 23 / 0.06);
+  /* radius follows hierarchy: small for controls, larger for panels, card art largest */
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-art: 16px;
+  /* elevation only for things that float over the page */
+  --shadow-float: 0 8px 24px rgb(27 31 59 / 0.14), 0 1px 3px rgb(27 31 59 / 0.1);
+  --shadow-dock: 0 -1px 0 rgb(27 31 59 / 0.06), 0 -6px 18px rgb(27 31 59 / 0.06);
   --sidebar-width: 15rem;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --color-bg: var(--color-bg);
   --color-surface: var(--color-surface);
   --color-surface-muted: var(--color-surface-muted);
@@ -44,42 +58,240 @@
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-soft: var(--color-accent-soft);
   --color-on-accent: var(--color-on-accent);
+  --color-points: var(--color-points);
+  --color-points-soft: var(--color-points-soft);
+  --color-points-ink: var(--color-points-ink);
   --color-danger: var(--color-danger);
+  --color-danger-soft: var(--color-danger-soft);
   --color-success: var(--color-success);
+  --color-success-soft: var(--color-success-soft);
   --color-warning: var(--color-warning);
   --color-warning-soft: var(--color-warning-soft);
 }
 
+@layer base {
+  html {
+    font-feature-settings: "ss01", "cv11";
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-points);
+    color: var(--color-text);
+  }
+}
+
 @layer components {
+  /* ---------- buttons: one shape, three weights ---------- */
+  .btn,
+  .btn-quiet,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] px-4 py-2 text-sm font-medium whitespace-nowrap transition-[background-color,border-color,transform] duration-100 select-none active:translate-y-px motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0;
+  }
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-medium text-on-accent transition-[background-color,transform] duration-100 hover:bg-accent-hover active:translate-y-px active:bg-accent-hover active:shadow-inner motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 disabled:hover:bg-accent;
+    @apply bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-hover disabled:hover:bg-accent;
   }
   .btn-quiet {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-1.5 text-sm text-ink transition-[background-color,transform] duration-100 hover:bg-surface-muted active:translate-y-px active:bg-line motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 disabled:hover:bg-surface;
+    @apply border border-line-input bg-surface px-3 text-ink hover:bg-surface-muted active:bg-line disabled:hover:bg-surface;
   }
+  .btn-ghost {
+    @apply px-3 text-muted hover:bg-surface-muted hover:text-ink active:bg-line;
+  }
+  .btn-danger {
+    @apply bg-danger text-white hover:brightness-95 active:brightness-90;
+  }
+  .btn-sm {
+    @apply min-h-8 px-2.5 py-1 text-xs;
+  }
+
+  /* ---------- form controls ---------- */
   .input {
-    @apply min-h-10 w-full rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/30;
+    @apply min-h-10 w-full rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-3 focus:outline-offset-0 focus:outline-accent/20 disabled:cursor-not-allowed disabled:bg-surface-muted aria-[invalid=true]:border-danger;
   }
-  .skeleton {
-    @apply animate-pulse rounded-md bg-surface-muted motion-reduce:animate-none;
+  select.input {
+    @apply appearance-none bg-[length:16px] bg-[right_0.6rem_center] bg-no-repeat pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5070' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+  input[type="checkbox"].check {
+    @apply size-4 shrink-0 accent-[var(--color-accent)];
   }
   .label {
-    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-subtle;
+    @apply mb-1.5 block text-[13px] font-medium text-muted;
   }
+  .hint {
+    @apply mt-1.5 text-xs text-subtle;
+  }
+  .field-error {
+    @apply mt-1.5 text-xs font-medium text-danger;
+  }
+
+  /* ---------- surfaces ---------- */
+  .panel {
+    @apply rounded-[var(--radius-panel)] border border-line bg-surface;
+  }
+  .panel-pad {
+    @apply p-4 sm:p-5;
+  }
+  /* kept for old call sites: a padded panel */
   .card {
-    @apply rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)];
+    @apply rounded-[var(--radius-panel)] border border-line bg-surface p-4 sm:p-5;
   }
+  .panel-head {
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line px-4 py-3 sm:px-5;
+  }
+  .panel-title {
+    @apply text-[15px] font-semibold text-ink;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-[var(--radius-control)] bg-line/60 motion-reduce:animate-none;
+  }
+
+  /* ---------- notices ---------- */
+  .notice {
+    @apply flex items-start gap-2.5 rounded-[var(--radius-control)] px-3 py-2.5 text-sm;
+  }
+  .notice-info {
+    @apply bg-accent-soft text-accent-hover;
+  }
+  .notice-success {
+    @apply bg-success-soft text-success;
+  }
+  .notice-warning {
+    @apply bg-warning-soft text-warning;
+  }
+  .notice-danger {
+    @apply bg-danger-soft text-danger;
+  }
+
+  /* ---------- badges: status words, never colour alone ---------- */
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap;
+  }
+  .badge-neutral {
+    @apply bg-surface-muted text-muted ring-1 ring-line ring-inset;
+  }
+  .badge-accent {
+    @apply bg-accent-soft text-accent-hover;
+  }
+  .badge-success {
+    @apply bg-success-soft text-success;
+  }
+  .badge-warning {
+    @apply bg-warning-soft text-warning;
+  }
+  .badge-danger {
+    @apply bg-danger-soft text-danger;
+  }
+  .badge-points {
+    @apply bg-points-soft text-points-ink;
+  }
+
+  /* ---------- figures: condensed tabular numerals, like a printed receipt ---------- */
+  .figure {
+    @apply font-semibold tabular-nums;
+    font-stretch: 80%;
+    letter-spacing: -0.01em;
+  }
+
+  /* ---------- tables ---------- */
   .table {
-    @apply w-full text-left text-sm;
+    @apply w-full border-collapse text-left text-sm;
   }
   .table th {
-    @apply border-b border-line px-3 py-2 text-xs font-medium uppercase tracking-wide text-subtle;
+    @apply border-b border-line bg-surface-muted px-3 py-2 text-xs font-medium whitespace-nowrap text-muted first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5;
   }
   .table td {
-    @apply border-b border-surface-muted px-3 py-2 align-top;
+    @apply border-b border-line px-3 py-2.5 align-middle first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5;
   }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .table .num {
+    @apply text-right tabular-nums;
+  }
+
+  /* ---------- page title ---------- */
   .page-title {
     @apply text-2xl font-semibold tracking-tight text-ink;
+  }
+
+  /*
+   * The stub: a perforated edge, the one decorative device in the product.
+   * It marks the things that stand for value: the member's card, vouchers and
+   * the till receipt. --stub-bg is the colour behind the element.
+   */
+  .stub-top {
+    --stub-bg: var(--color-bg);
+    -webkit-mask:
+      radial-gradient(circle at 6px 0, transparent 4px, #000 4.5px) top left / 12px 8px repeat-x,
+      linear-gradient(#000, #000) 0 8px / 100% calc(100% - 8px) no-repeat;
+    mask:
+      radial-gradient(circle at 6px 0, transparent 4px, #000 4.5px) top left / 12px 8px repeat-x,
+      linear-gradient(#000, #000) 0 8px / 100% calc(100% - 8px) no-repeat;
+  }
+  .stub-notch {
+    position: relative;
+  }
+  .stub-notch::before,
+  .stub-notch::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 9999px;
+    background: var(--stub-bg, var(--color-bg));
+  }
+  .stub-notch::before {
+    left: -8px;
+  }
+  .stub-notch::after {
+    right: -8px;
+  }
+  .perforation {
+    background-image: radial-gradient(circle, var(--color-border-input) 1px, transparent 1.5px);
+    background-size: 8px 2px;
+    background-repeat: repeat-x;
+    height: 2px;
+  }
+}
+
+/*
+ * Tables that turn into labelled rows on phones, so nothing scrolls sideways.
+ * Each <td> carries data-label with its column name.
+ */
+@media (max-width: 767px) {
+  .table-stack thead {
+    @apply sr-only;
+  }
+  .table-stack tbody tr {
+    @apply block border-b border-line px-4 py-3;
+  }
+  .table-stack tbody tr:last-child {
+    @apply border-b-0;
+  }
+  .table-stack td {
+    @apply flex items-baseline justify-between gap-4 border-0 px-0 py-1 text-right;
+  }
+  .table-stack td[data-label]::before {
+    content: attr(data-label);
+    @apply shrink-0 text-left text-xs font-normal text-subtle;
+  }
+  .table-stack td.cell-lead {
+    @apply block pb-1.5 text-left;
+  }
+  .table-stack td.cell-actions {
+    @apply justify-start pt-2;
+  }
+  .table-stack td:empty {
+    @apply hidden;
+  }
+  .table-stack .num {
+    @apply text-right;
   }
 }
 
@@ -93,8 +305,30 @@ input[type="number"].no-spin {
   -moz-appearance: textfield;
 }
 
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.toast-in {
+  animation: toast-in 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .panel,
+  .card {
+    border-color: #ccc;
   }
 }
