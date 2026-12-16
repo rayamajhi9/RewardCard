@@ -12,7 +12,7 @@ export async function loadMerchantSettings(
   const [pub, priv] = await Promise.all([
     supabase
       .from("merchants")
-      .select("name, country, brand_color, logo_url, card_name, max_redeem_pct, reward_value_loss")
+      .select("name, country, brand_color, logo_url, card_name, default_language, max_redeem_pct, reward_value_loss")
       .eq("id", merchantId)
       .single(),
     supabase.rpc("merchant_private", { p_merchant: merchantId }).single(),

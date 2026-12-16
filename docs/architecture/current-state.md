@@ -44,6 +44,10 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
 | `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |
+| `/admin` | platform admin (others get 404) | Shop directory: search, status filter, owner, counts (`admin_merchants`) |
+| `/admin/shops/[id]` | platform admin (changes: owner) | Shop details, staff, outlets, recent admin actions; suspend, reactivate or set to draft with a reason (`admin_set_merchant_status`). No customer data |
+| `/admin/audit` | platform admin | Append-only admin audit log |
+| `/admin/admins` | platform admin (changes: owner) | List, add (owner/support) and remove admins |
 | `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, history, offers) |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
 | `/m/[slug]/inbox` | member | Notifications |
@@ -60,6 +64,13 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 - `web/lib/csv.ts`: CSV parse/serialise for import/export.
 - `web/app/dashboard/till/till-form.tsx` (752 lines): the till UI, the largest component.
 - `web/app/globals.css`: design tokens. See `docs/design-system.md`.
+
+## Outgoing messages (`web/lib/providers/`)
+
+- `email.ts`: `EmailProvider`. Resend (`RESEND_API_KEY`, `EMAIL_FROM`) when the key is set, otherwise a log-only stand-in that records address and subject only. Sign-in codes still go through Supabase Auth's SMTP, not this.
+- `notifier.ts`: `notifyStaffInvite`, called after `invite_staff` succeeds. The invite is saved either way; the email carries a per-day idempotency key. Links use `SITE_URL`, or the request host.
+- `sms.ts`: `SmsProvider` interface with a log-only stand-in (no gateway chosen yet).
+- `payments.ts`: `PaymentProvider` interface for Phase 4; nothing calls it.
 
 ## What is single-tenant or missing today
 

@@ -5,6 +5,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { activateShop, saveBranding, saveProfile, saveProgramme, type SaveResult } from "./actions";
 import { DEFAULT_ACCENT, brandColorProblem, brandStyle } from "@/lib/brand";
+import { LANGUAGES, LANGUAGE_NAMES } from "@/lib/i18n";
 
 export type MerchantSettings = {
   name: string;
@@ -15,6 +16,7 @@ export type MerchantSettings = {
   brand_color: string | null;
   logo_url: string | null;
   card_name: string | null;
+  default_language: string;
   max_redeem_pct: number | null;
   reward_value_loss: "warn" | "block";
 };
@@ -90,6 +92,19 @@ export function BrandingForm({ m }: { m: MerchantSettings }) {
           <label className="label" htmlFor="s-logo">Logo link <span className="text-subtle">(optional, https)</span></label>
           <input id="s-logo" name="logo_url" type="url" maxLength={500} defaultValue={m.logo_url ?? ""}
             placeholder="https://…/logo.png" className="input" />
+        </div>
+        <div>
+          <label className="label" htmlFor="s-lang">Customer page language</label>
+          <select id="s-lang" name="default_language" defaultValue={m.default_language} className="input"
+            aria-describedby="s-lang-help">
+            {LANGUAGES.map((l) => (
+              <option key={l} value={l} lang={l}>{LANGUAGE_NAMES[l] ?? l}</option>
+            ))}
+          </select>
+          <p id="s-lang-help" className="mt-1 text-xs text-subtle">
+            Used when a customer hasn&apos;t picked a language and their phone asks for one we don&apos;t have. Customers
+            can change it on their card. Staff pages stay in English.
+          </p>
         </div>
         <Result state={state} />
         <div><SubmitButton pendingLabel="Saving…">Save branding</SubmitButton></div>

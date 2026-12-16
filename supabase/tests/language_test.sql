@@ -1,7 +1,7 @@
 -- Run with: npx supabase test db
 -- Language preferences: shop default and the customer's own choice.
 begin;
-select plan(9);
+select plan(12);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-000000000ea1', 'lt-owner@example.test', 'authenticated', 'authenticated'),
@@ -21,6 +21,19 @@ update merchants set status = 'active' where slug = 'lang-cafe'; -- new shops st
 -- anyone can read a shop's default language (customer pages are public)
 set local role anon;
 select is((select default_language from merchants where slug = 'lang-cafe'), 'en', 'a new shop defaults to English, readable by anyone');
+
+-- the owner sets the shop default; the check refuses other values
+set local role authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000ea1');
+update merchants set default_language = 'ne' where slug = 'lang-cafe';
+select is((select default_language from merchants where slug = 'lang-cafe'), 'ne', 'the owner can make Nepali the shop default');
+select throws_ok($$ update merchants set default_language = 'fr' where slug = 'lang-cafe' $$, '23514', null,
+  'only English or Nepali can be the shop default');
+-- a customer can't change it
+select pg_temp.act_as('00000000-0000-0000-0000-000000000ea2');
+update merchants set default_language = 'en' where slug = 'lang-cafe';
+reset role;
+select is((select default_language from merchants where slug = 'lang-cafe'), 'ne', 'customers can''t change the shop default');
 
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-000000000ea2');

@@ -4,7 +4,12 @@ import { can } from "@/lib/permissions";
 import DashboardNav from "./dashboard-nav";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
-  const { merchant, user, role, merchants } = await getStaffMerchant();
+  const { supabase, merchant, user, role, merchants } = await getStaffMerchant();
+  // why RewardCard suspended the shop, for its staff only
+  const suspendedWhy =
+    merchant?.status === "suspended"
+      ? ((await supabase.rpc("staff_status_note", { p_merchant: merchant.id })).data as string | null)
+      : null;
   return (
     <div className="min-h-screen lg:pl-[var(--sidebar-width)] print:pl-0">
       <DashboardNav
@@ -33,7 +38,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         )}
         {merchant?.status === "suspended" && (
           <p className="no-print notice notice-danger mb-5" role="alert">
-            This shop is suspended: sales and new members are paused. Contact RewardCard support.
+            This shop is suspended: sales and new members are paused.
+            {suspendedWhy ? ` Reason from RewardCard: “${suspendedWhy}”.` : ""} Contact RewardCard support.
           </p>
         )}
         {children}

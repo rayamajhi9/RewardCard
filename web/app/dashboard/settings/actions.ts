@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { COUNTRIES, brandColorProblem } from "@/lib/brand";
+import { isLang } from "@/lib/i18n";
 
 export type SaveResult = { error?: string; ok?: string } | null;
 
@@ -49,8 +50,10 @@ export async function saveBranding(_: SaveResult, form: FormData): Promise<SaveR
   }
   if (logo && !/^https:\/\/\S+$/.test(logo)) return { error: "The logo must be an https:// link to an image." };
   if (cardName.length > 60) return { error: "Keep the card name under 60 characters." };
+  const lang = text(form, "default_language") || "en";
+  if (!isLang(lang)) return { error: "Choose a language from the list." };
   return update(
-    { brand_color: color || null, logo_url: logo || null, card_name: cardName || null },
+    { brand_color: color || null, logo_url: logo || null, card_name: cardName || null, default_language: lang },
     "Card branding saved.",
   );
 }
