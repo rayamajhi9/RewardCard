@@ -62,6 +62,12 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 
 - Orders are replayed oldest first. Points to redeem may be any number (not whole units), and the discount is rounded with `round()`, whereas the till truncates to whole units. Both keep the same-order pool. Rows whose `ref` already exists are skipped.
 
+## Currencies (migration 20261216170000)
+
+- A shop picks one currency from `currencies` when it is created; it can't change later.
+- The redeem rate is points for one whole unit of that currency (1 rupee, 1 yen, 1 dinar), and points are always spent in whole units.
+- A new shop's default thresholds are the same whole-unit numbers in every currency (a bill of 25 rupees, 25 yen or 25 dinar).
+
 ## Bill dates (migration 20261216160000)
 
 - At the till, owners and admins can date a bill any time in the past. Other staff can date it at most 1 day back, and never in the future.
