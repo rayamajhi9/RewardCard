@@ -43,6 +43,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
   if (q) query = query.ilike("external_ref", `%${q.replace(/[%_]/g, "")}%`);
   if (from) query = query.gte("ordered_at", new Date(`${from}T00:00:00`).toISOString());
   if (to) query = query.lt("ordered_at", new Date(new Date(`${to}T00:00:00`).getTime() + 86400000).toISOString());
+  // on Free, the last 30 days only (history_since is null on paid plans)
+  const { data: since } = await supabase.rpc("history_since", { p_merchant: merchant.id });
+  if (since) query = query.gte("ordered_at", since as string);
 
   const [{ data: orders, error }, members] = await Promise.all([query, listMembers(supabase, merchant.id)]);
   if (error) throw error;
@@ -70,6 +73,16 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
           </a>
         }
       />
+      {since ? (
+        <p className="notice notice-info">
+          <span>
+            The Free plan shows the last 30 days of orders. Your full backup on the Data page has everything.{" "}
+            <Link href="/dashboard/billing" className="font-medium underline">
+              See plans
+            </Link>
+          </span>
+        </p>
+      ) : null}
 
       <form
         className="panel panel-pad grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto_auto]"
