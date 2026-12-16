@@ -36,16 +36,21 @@ select is((select outlet_id from orders where id = (select main_bill from t)), (
 
 insert into outlets(merchant_id, name) select m, 'North' from t;
 update t set north = (select id from outlets where name = 'North' and merchant_id = (select m from t));
+-- staff rows are written by the staff functions; tests seed them directly as the superuser
+reset role;
 insert into staff(merchant_id, user_id, role, outlet_id)
   select m, '00000000-0000-0000-0000-0000000007a2'::uuid, 'admin', null from t union all
   select m, '00000000-0000-0000-0000-0000000007a3'::uuid, 'outlet_manager', north from t union all
   select m, '00000000-0000-0000-0000-0000000007a4'::uuid, 'cashier', north from t union all
   select m, '00000000-0000-0000-0000-0000000007a5'::uuid, 'staff', null from t;
+set local role authenticated;
 select throws_ok($$ insert into staff(merchant_id, user_id, role, outlet_id)
   select m, '00000000-0000-0000-0000-0000000007b1'::uuid, 'cashier', other_outlet from t $$,
   'That outlet belongs to another shop.', 'staff can''t be tied to another shop''s outlet');
+reset role;
 select throws_ok($$ insert into staff(merchant_id, user_id, role) select m, '00000000-0000-0000-0000-0000000007b1'::uuid, 'manager' from t $$,
   '23514', null, 'the old "manager" role no longer exists');
+set local role authenticated;
 select throws_ok($$ select commit_sale(m, ram, 10000, 'R-2') from t $$, 'Choose the outlet for this sale.',
   'with two outlets, the owner must say which outlet');
 

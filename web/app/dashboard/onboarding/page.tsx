@@ -5,7 +5,8 @@ import { Check, Circle } from "lucide-react";
 import { getStaffMerchant } from "@/lib/session";
 import { can, type Role } from "@/lib/permissions";
 import { COUNTRIES, countryName } from "@/lib/brand";
-import { BrandingForm, ProfileForm, ProgrammeForm, ActivateButton, type MerchantSettings } from "../settings/forms";
+import { BrandingForm, ProfileForm, ProgrammeForm, ActivateButton } from "../settings/forms";
+import { loadMerchantSettings } from "../settings/load";
 import { OutletForm, type Outlet } from "../outlets/outlet-form";
 import { InviteForm } from "../staff/staff-forms";
 import ShopForm from "./shop-form";
@@ -36,15 +37,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/dashb
   if (!merchant) {
     body = <ShopForm countries={countries} zones={zones} />;
   } else {
-    const { data: m, error } = await supabase
-      .from("merchants")
-      .select(
-        "name, legal_name, country, contact_email, contact_phone, brand_color, logo_url, card_name, max_redeem_pct, reward_value_loss",
-      )
-      .eq("id", merchant.id)
-      .single();
-    if (error) throw error;
-    const settings = m as MerchantSettings;
+    const settings = await loadMerchantSettings(supabase, merchant.id);
 
     if (step === 1) {
       body = (

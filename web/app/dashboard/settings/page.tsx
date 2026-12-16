@@ -3,22 +3,15 @@ import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { COUNTRIES, countryName } from "@/lib/brand";
 import { PageHeader } from "@/components/ui/page-header";
-import { ActivateButton, BrandingForm, ProfileForm, ProgrammeForm, type MerchantSettings } from "./forms";
+import { ActivateButton, BrandingForm, ProfileForm, ProgrammeForm } from "./forms";
+import { loadMerchantSettings } from "./load";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { supabase, merchant, role } = await requireStaffMerchant();
   if (!can(role, "settings")) redirect("/dashboard");
-  const { data, error } = await supabase
-    .from("merchants")
-    .select(
-      "name, legal_name, country, contact_email, contact_phone, brand_color, logo_url, card_name, max_redeem_pct, reward_value_loss",
-    )
-    .eq("id", merchant.id)
-    .single();
-  if (error) throw error;
-  const m = data as MerchantSettings;
+  const m = await loadMerchantSettings(supabase, merchant.id);
   const countries = COUNTRIES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
 
   return (

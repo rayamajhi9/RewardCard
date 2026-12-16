@@ -27,9 +27,12 @@ insert into ids default values;
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa01');
 update ids set a = create_merchant('Shop A', 'iso-shop-a', 'NPR');
+-- staff rows are written by the staff functions; tests seed them directly as the superuser
+reset role;
 insert into staff(merchant_id, user_id, role)
   select a, '00000000-0000-0000-0000-00000000aa02'::uuid, 'admin' from ids union all
   select a, '00000000-0000-0000-0000-00000000aa03'::uuid, 'cashier' from ids;
+set local role authenticated;
 update ids set a_member = enrol_member(a, 'Asha', 'a-member@example.test');
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000bb01');

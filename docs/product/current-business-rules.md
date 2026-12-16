@@ -62,6 +62,11 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 
 - Orders are replayed oldest first. Points to redeem may be any number (not whole units), and the discount is rounded with `round()`, whereas the till truncates to whole units. Both keep the same-order pool. Rows whose `ref` already exists are skipped.
 
+## Bill dates (migration 20261216160000)
+
+- At the till, owners and admins can date a bill any time in the past. Other staff can date it at most 1 day back, and never in the future.
+- `record_order` (CSV import) is for owners and admins only, and refuses a suspended shop.
+
 ## Customers and identity
 
 - A customer is one global person (`customers`) with one membership per merchant; balances never merge across merchants.

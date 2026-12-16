@@ -19,9 +19,12 @@ insert into t default values;
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000008a1');
 update t set m = create_merchant('Profile Cafe', 'profile-cafe', 'NPR');
+-- staff rows are written by the staff functions; tests seed them directly as the superuser
+reset role;
 insert into staff(merchant_id, user_id, role)
   select m, '00000000-0000-0000-0000-0000000008a2'::uuid, 'admin' from t union all
   select m, '00000000-0000-0000-0000-0000000008a3'::uuid, 'cashier' from t;
+set local role authenticated;
 select is((select status from merchants where id = (select m from t)), 'draft', 'a new shop starts as a draft');
 select is((select country from merchants where id = (select m from t)), 'NP', 'country defaults to Nepal');
 
