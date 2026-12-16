@@ -1,5 +1,5 @@
 # Phase 4 plan: plans, subscriptions and billing
-Status: draft, waiting for the owner's approval
+Status: approved by the owner on 2026-12-16 (all proposed defaults)
 
 The platform admin area (directory, suspension, audit log, admins) was moved ahead and built as PRs 27 and 28. This plan covers the rest of Phase 4: plans, subscriptions, entitlements, pricing and billing, plus the billing parts of the admin area. It builds on PRs 27, 28 and 30, which must be merged first.
 
