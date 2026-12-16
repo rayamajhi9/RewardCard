@@ -3,7 +3,16 @@ import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
-export type MemberMerchant = { id: string; name: string; slug: string; currency: string; timezone: string };
+export type MemberMerchant = {
+  id: string;
+  name: string; // the card name when the shop set one
+  slug: string;
+  currency: string;
+  timezone: string;
+  status: "draft" | "active" | "suspended";
+  brand_color: string | null;
+  logo_url: string | null;
+};
 export type Membership = {
   id: string;
   points_balance: number;
@@ -16,12 +25,14 @@ export type Membership = {
 // Everything a member page needs to know about who is looking at it.
 export const getMemberContext = cache(async (slug: string) => {
   const supabase = await createClient();
-  const { data: merchant } = await supabase
+  const { data: row } = await supabase
     .from("merchants")
-    .select("id, name, slug, currency, timezone")
+    .select("id, name, card_name, slug, currency, timezone, status, brand_color, logo_url")
     .eq("slug", slug)
     .maybeSingle();
-  if (!merchant) notFound();
+  if (!row) notFound();
+  const { card_name, ...rest } = row;
+  const merchant = { ...rest, name: card_name || row.name } as MemberMerchant;
   const {
     data: { user },
   } = await supabase.auth.getUser();

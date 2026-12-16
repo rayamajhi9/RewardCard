@@ -89,8 +89,7 @@ select is((select count(*)::int from orders), 2, 'an admin sees every outlet''s 
 select lives_ok($$ select void_sale(main_bill) from t $$, 'an admin can void a Main bill');
 select throws_ok($$ insert into staff(merchant_id, user_id, role) select m, '00000000-0000-0000-0000-0000000007b1'::uuid, 'owner' from t $$,
   '42501', null, 'an admin cannot add an owner');
-update merchants set plan = 'plus' where id = (select m from t);
-select is((select plan from merchants where id = (select m from t)), 'free', 'an admin cannot change the plan');
+select throws_ok($$ update merchants set plan = 'plus' where id = (select m from t) $$, '42501', null, 'an admin cannot change the plan');
 select lives_ok($$ select commit_sale(m, sita, 30000, 'R-6', null, null, 0, null, north) from t $$, 'an admin can sell at any outlet');
 
 -- ------------------------------------------------------------ vouchers

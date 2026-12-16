@@ -14,13 +14,14 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261216090000_till_sale.sql` | `quote_sale`, `commit_sale`, `void_sale`, `till_find_voucher`; reward min bill, merchant `max_redeem_pct`, `reward_value_loss`, voucher `expires_at`, order discount split and `voided_at` |
 | `20261216110000_member_search_kpis.sql` | `search_members` (name/email/phone search, sort, paging in SQL), `merchant_kpis` (Overview totals and daily sales, voided bills excluded) |
 | `20261216120000_staff_roles.sql` | Five roles (owner, admin, outlet_manager, cashier, staff; `manager` rows become `admin`), `can()` permission matrix, `staff_role()`, `staff_outlet()`, outlet-scoped sales/voids/bill reads, sales stamped with an outlet |
+| `20261216130000_merchant_profile.sql` | Merchant `status` (draft/active/suspended), country, legal name, contact, branding (`brand_color`, `logo_url`, `card_name`); owner/admin edit via `can('settings')`; `activate_merchant`; status checks in `commit_sale`, `join_merchant`, `enrol_member`, `check_in` |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `merchants` | `slug` (unique, citext), `currency` char(3) default NPR, `timezone` default Asia/Kathmandu, `plan` (free/growth/plus), `balance_scope` (merchant/outlet), `max_redeem_pct`, `reward_value_loss` (warn/block) | The tenant |
+| `merchants` | `slug` (unique, citext), `status` draft/active/suspended, `country` ISO alpha-2, `legal_name`, `contact_email`, `contact_phone`, `brand_color`, `logo_url`, `card_name`, `currency` char(3) default NPR (fixed after setup), `timezone` default Asia/Kathmandu, `plan` (free/growth/plus), `balance_scope` (merchant/outlet), `max_redeem_pct`, `reward_value_loss` (warn/block) | The tenant |
 | `outlets` | `merchant_id`, `name`, `checkin_code` (unique), `active` | One "Main" outlet created per merchant |
 | `staff` | `merchant_id`, `user_id`, `outlet_id` (null = all; ignored for owner/admin), `role` owner/admin/outlet_manager/cashier/staff | unique (merchant, user); outlet must be the same shop's |
 | `customers` | `user_id` (unique), `email` (unique citext), `phone` (unique), `name`, `birthdate` | **Global** person, shared across merchants |
@@ -52,7 +53,8 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 
 | Function | Caller check | Purpose |
 |---|---|---|
-| `create_merchant(name, slug, currency)` | signed in | Merchant + Main outlet + owner staff row + 13 default rules |
+| `create_merchant(name, slug, currency)` | signed in | Merchant (status draft) + Main outlet + owner staff row + 13 default rules |
+| `activate_merchant(merchant)` | owner/admin | Draft → active |
 | `claim_customer()` | signed in | Link or create the caller's `customers` row by auth email |
 | `join_merchant(slug, name)` | signed in, not staff there | Customer joins; welcome bonus |
 | `enrol_member(merchant, name, contact)` | staff | Walk-in by email or phone |
@@ -78,7 +80,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 
 | Table | Read | Write |
 |---|---|---|
-| merchants | everyone (`true`) | update: owner, except `plan` (`merchants_guard` trigger) |
+| merchants | everyone (`true`) | update: `can('settings')` (owner/admin); `merchants_guard` blocks `plan`, `status` and `currency` changes by signed-in users |
 | outlets | staff | insert/update/delete: `can('outlets')` (owner/admin) |
 | staff | staff of the merchant | owner |
 | customers | self; staff of a merchant the customer belongs to | none (functions only) |

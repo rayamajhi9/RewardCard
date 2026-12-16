@@ -17,7 +17,7 @@ export default async function Inbox({ params }: PageProps<"/m/[slug]/inbox">) {
   const unread = notes.filter((n) => !n.read_at).length;
   const when = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: merchant.timezone });
   return (
-    <MemberShell name={merchant.name} slug={slug} active="/inbox" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/inbox" unread={unread}>
       <MarkRead slug={slug} unread={unread} />
       <h1 className="text-lg font-semibold">Inbox</h1>
       <section className="panel" aria-label="Messages">

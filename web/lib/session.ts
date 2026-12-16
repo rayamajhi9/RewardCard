@@ -9,6 +9,7 @@ export type Merchant = {
   name: string;
   currency: string;
   timezone: string;
+  status: "draft" | "active" | "suspended";
 };
 
 export type SessionUser = { id: string; email: string | null };
@@ -37,7 +38,7 @@ export const getStaffMerchant = cache(async () => {
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase
     .from("staff")
-    .select("role, merchant:merchants(id, slug, name, currency, timezone)")
+    .select("role, merchant:merchants(id, slug, name, currency, timezone, status)")
     .eq("user_id", user.id)
     .order("created_at")
     .limit(1)

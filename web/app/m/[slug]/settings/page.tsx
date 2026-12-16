@@ -7,7 +7,7 @@ export default async function Settings({ params }: PageProps<"/m/[slug]/settings
   const { merchant, membership, me, user } = await requireMember(slug);
   const unread = await unreadCount(membership.id);
   return (
-    <MemberShell name={merchant.name} slug={slug} active="/settings" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/settings" unread={unread}>
       <div>
         <h1 className="text-lg font-semibold">Settings</h1>
         <p className="text-sm text-muted">Signed in as {user.email}</p>
