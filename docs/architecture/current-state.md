@@ -41,6 +41,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/outlets` | owner/admin (outlet manager: own outlet) | Outlet details and status |
 | `/dashboard/staff` | owner, admin, outlet manager | Staff list, invites by email, role changes, removal. No invite email is sent yet: the person signs in with the invited email and joins |
 | `/dashboard/settings` | owner/admin | Business details, card branding, programme limits, open a draft shop |
+| `/dashboard/billing` | owner (manage), admin (view) | Plan and state, usage against limits, open invoice with RC- reference and how to pay (`BILLING_PAYMENT_DETAILS`), plan cards with monthly/yearly and promo code, cancel/resume, payments. Trial, payment-due and 80% bills banners show on every dashboard page for owners and admins; onboarding has a Plan step |
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
 | `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |
@@ -68,6 +69,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 ## Outgoing messages (`web/lib/providers/`)
 
 - `email.ts`: `EmailProvider`. Resend (`RESEND_API_KEY`, `EMAIL_FROM`) when the key is set, otherwise a log-only stand-in that records a masked address and the subject only. Sign-in codes still go through Supabase Auth's SMTP, not this.
+- `payments.ts`: `manualPaymentDetails()` reads `BILLING_PAYMENT_DETAILS` (RewardCard's bank, eSewa or Khalti details, lines split by `\n`) for the Billing page. Payments are recorded by a RewardCard owner; no checkout provider yet.
 - `notifier.ts`: `notifyStaffInvite`, called after `invite_staff` succeeds. The invite is saved either way; the email carries a per-day idempotency key. It is sent only when `SITE_URL` is set (links never use the request Host header) and the shop has made at most 20 invites in 24 hours.
 - `sms.ts`: `SmsProvider` interface with a log-only stand-in (no gateway chosen yet).
 - `payments.ts`: `PaymentProvider` interface for Phase 4; nothing calls it.

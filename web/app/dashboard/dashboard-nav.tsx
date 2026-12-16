@@ -6,6 +6,7 @@ import { startTransition, useEffect, useState } from "react";
 import {
   Calculator,
   ChevronsUpDown,
+  CreditCard,
   ExternalLink,
   FileSpreadsheet,
   Gift,
@@ -92,6 +93,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/dashboard/outlets", label: "Outlets", icon: Store, perm: "outlets" },
       { href: "/dashboard/staff", label: "Staff", icon: UserCog, perm: "staff" },
       { href: "/dashboard/settings", label: "Settings", icon: Settings, perm: "settings" },
+      { href: "/dashboard/billing", label: "Billing", icon: CreditCard, perm: "settings" },
     ],
   },
   {
