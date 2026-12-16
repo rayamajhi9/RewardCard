@@ -1,7 +1,7 @@
 -- Run with: npx supabase test db
 -- Phase 4 task 3: self-serve billing for shop owners and billing tools for RewardCard.
 begin;
-select plan(51);
+select plan(52);
 
 insert into auth.users (id, email, aud, role, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000b1e01', 'bf-owner@example.test',   'authenticated', 'authenticated', now()),
@@ -86,6 +86,8 @@ reset role;
 select is((select amount_minor from billing_payments where reference = 'E-100'), 2000000::bigint, 'the payment is the invoice amount');
 select is((select count(*)::int from platform_audit_log where action = 'billing.payment' and merchant_id = (select m from t)), 1,
           'the payment is in the platform audit log');
+select is((select reason from platform_audit_log where action = 'billing.payment' and merchant_id = (select m from t)),
+          'NPR 20000.00 via esewa, ref E-100', 'the audit line shows the amount in rupees');
 set local role authenticated;
 select throws_ok($$ select admin_record_payment(m, 'esewa', 'E-101') from t $$,
   'This shop has no open invoice. Ask them to choose a plan first.', 'a payment needs an open invoice');

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/admin";
+import { toMinor } from "@/lib/money";
 
 export type AdminResult = { ok?: string; error?: string } | null;
 const text = (form: FormData, k: string, max: number) => String(form.get(k) ?? "").trim().slice(0, max);
@@ -38,4 +39,104 @@ export async function revokeAdmin(form: FormData) {
   if (error) return { error: error.message };
   revalidatePath("/admin/admins");
   return { ok: true };
+}
+
+// ---------------------------------------------------------------- billing (Phase 4)
+// Amounts are typed in whole units and converted with the currency's own decimals.
+
+
+function done(path: string, ok: string, error?: { message: string } | null): AdminResult {
+  if (error) return { error: error.message };
+  revalidatePath(path, "layout");
+  return { ok };
+}
+
+export async function recordPayment(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  const id = text(form, "id", 64);
+  const paid = text(form, "paid_on", 10);
+  const { error } = await supabase.rpc("admin_record_payment", {
+    p_merchant: id,
+    p_method: text(form, "method", 20),
+    p_reference: text(form, "reference", 120),
+    p_paid_at: /^\d{4}-\d{2}-\d{2}$/.test(paid) ? `${paid}T12:00:00Z` : null,
+    p_note: text(form, "note", 500) || null,
+  });
+  return done(`/admin/shops/${id}`, "Payment recorded. The shop's plan is updated.", error);
+}
+
+export async function refundPayment(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  let amount: number;
+  try {
+    amount = toMinor(text(form, "amount", 20), text(form, "currency", 3));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Enter a valid amount." };
+  }
+  const { error } = await supabase.rpc("admin_refund_payment", {
+    p_payment: text(form, "payment", 64),
+    p_amount_minor: amount,
+    p_reference: text(form, "reference", 120),
+    p_reason: text(form, "reason", 500),
+  });
+  return done(`/admin/shops/${text(form, "id", 64)}`, "Refund recorded.", error);
+}
+
+export async function givePlan(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  const id = text(form, "id", 64);
+  const until = text(form, "until", 10);
+  const { error } = await supabase.rpc("admin_set_plan", {
+    p_merchant: id,
+    p_plan: text(form, "plan", 10),
+    p_until: /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : null,
+    p_reason: text(form, "reason", 500),
+  });
+  return done(`/admin/shops/${id}`, "Plan changed.", error);
+}
+
+export async function savePrice(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  const currency = text(form, "currency", 3).toUpperCase();
+  let amount: number;
+  try {
+    amount = toMinor(text(form, "amount", 20), currency);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Enter a valid amount." };
+  }
+  const { error } = await supabase.rpc("admin_set_price", {
+    p_plan: text(form, "plan", 10),
+    p_currency: currency,
+    p_interval: text(form, "interval", 5),
+    p_amount_minor: amount,
+    p_active: form.get("active") === "on",
+    p_reason: text(form, "reason", 500),
+  });
+  return done("/admin/plans", "Price saved. New invoices use it.", error);
+}
+
+export async function savePromotion(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  const kind = text(form, "kind", 10);
+  const currency = text(form, "currency", 3).toUpperCase();
+  let value: number;
+  try {
+    value = kind === "amount" ? toMinor(text(form, "value", 20), currency) : Math.floor(Number(text(form, "value", 5)));
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "Enter a valid discount." };
+  }
+  const until = text(form, "valid_until", 10);
+  const maxUses = text(form, "max_uses", 6);
+  const { error } = await supabase.rpc("admin_save_promotion", {
+    p_code: text(form, "code", 30),
+    p_kind: kind,
+    p_value: value,
+    p_currency: kind === "amount" ? currency : null,
+    p_periods: Math.max(1, Math.floor(Number(text(form, "periods", 2)) || 1)),
+    p_valid_until: /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : null,
+    p_max_uses: maxUses ? Math.floor(Number(maxUses)) : null,
+    p_active: form.get("active") === "on",
+    p_reason: text(form, "reason", 500),
+  });
+  return done("/admin/plans", "Promo code saved.", error);
 }

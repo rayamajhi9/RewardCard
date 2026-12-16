@@ -5,6 +5,8 @@ export const metadata = { title: { default: "RewardCard admin", template: "%s ·
 
 const LINKS = [
   ["/admin", "Shops"],
+  ["/admin/revenue", "Revenue"],
+  ["/admin/plans", "Plans and prices"],
   ["/admin/audit", "Audit log"],
   ["/admin/admins", "Admins"],
 ] as const;

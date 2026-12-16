@@ -46,9 +46,11 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
 | `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |
 | `/admin` | platform admin (others get 404) | Shop directory: search, status filter, owner, counts (`admin_merchants`) |
-| `/admin/shops/[id]` | platform admin (changes: owner) | Shop details, staff, outlets, recent admin actions; suspend, reactivate or set to draft with a reason (`admin_set_merchant_status`). No customer data |
+| `/admin/shops/[id]` | platform admin (changes: owner) | Shop details, staff, outlets, recent admin actions; suspend, reactivate or set to draft with a reason (`admin_set_merchant_status`). No customer data | Shop page (`/admin/shops/[id]`) also has the Subscription panel: state, usage, open invoice with "Record payment", "Give a plan or move to Free", payments with refunds, billing history (`admin_billing`).
 | `/admin/audit` | platform admin | Append-only admin audit log |
 | `/admin/admins` | platform admin (changes: owner) | List, add (owner/support) and remove admins |
+| `/admin/revenue` | platform admin | MRR and money received per currency (never converted), shops by plan state, open invoices, payment due, renewals in 14 days, trials ending (`admin_revenue`) |
+| `/admin/plans` | platform admin (changes: owner) | Prices per plan, currency and period; promo codes with uses (`admin_set_price`, `admin_save_promotion`, `admin_promotions`) |
 | `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, history, offers) |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
 | `/m/[slug]/inbox` | member | Notifications |
