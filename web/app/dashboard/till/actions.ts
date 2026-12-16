@@ -2,81 +2,121 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaffMerchant } from "@/lib/session";
-import { toMinor } from "@/lib/money";
 import { zonedToUtc } from "@/lib/time";
 
-export type Quote = {
-  gross_minor: number;
-  redeem_rate: number;
-  max_bill_points: number;
-  prior_points: number;
-  earned: Record<string, { rule_id: string; points: number }>;
-  earned_total: number;
-  points_redeemed: number;
+export type RewardOption = {
+  id: string;
+  name: string;
+  kind: "item" | "percent_off" | "amount_off";
+  value: number | null;
+  points_cost: number;
   discount_minor: number;
-  net_minor: number;
-  points_after: number;
-  lifetime_after_minor: number;
-  visits_after: number;
+  value_lost_minor: number;
+  min_bill_minor: number | null;
+  status: "available" | "locked" | "out_of_stock" | "min_bill" | "bill_too_small";
+  needs: number;
+  unlocked_by_visit: boolean;
 };
 
-export async function quoteOrder(membershipId: string, gross: string, redeem: number) {
-  const { supabase } = await requireStaffMerchant();
-  let grossMinor: number;
-  try {
-    grossMinor = toMinor(gross || 0);
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
-  const { data, error } = await supabase.rpc("quote_order", {
-    p_membership: membershipId,
-    p_gross_minor: grossMinor,
-    p_redeem_points: Math.max(0, Math.floor(redeem || 0)),
-  });
-  if (error) return { error: error.message };
-  return { quote: data as Quote };
-}
+export type VoucherOption = {
+  id: string;
+  code: string;
+  reward_id: string;
+  name: string;
+  kind: RewardOption["kind"];
+  discount_minor: number;
+  expires_at: string | null;
+};
 
-export type RecordResult = { error?: string; ok?: { ref: string; quote: Quote } };
+export type SaleQuote = {
+  membership_id: string;
+  gross_minor: number;
+  redeem_rate: number;
+  prior_points: number;
+  reward_id: string | null;
+  voucher_id: string | null;
+  reward_name: string | null;
+  reward_cost: number;
+  reward_discount_minor: number;
+  value_lost_minor: number;
+  points_redeemed: number;
+  points_discount_minor: number;
+  discount_minor: number;
+  net_minor: number;
+  earned: Record<string, { rule_id: string; points: number }>;
+  earned_total: number;
+  points_after: number;
+  max_points: number;
+  max_points_discount_minor: number;
+  visits_after: number;
+  rewards: RewardOption[];
+  vouchers: VoucherOption[];
+  expired: { code: string; name: string; expires_at: string; points_returned: boolean }[];
+  unlocks: { id: string; name: string; points_cost: number }[];
+  quote_hash: string;
+};
 
-export async function recordOrder(_: RecordResult | null, form: FormData): Promise<RecordResult> {
+export type SaleResult = {
+  order_id: string;
+  external_ref: string;
+  duplicate: boolean;
+  net_minor: number;
+  reward_name: string | null;
+  points_redeemed: number;
+  earned_total: number;
+  points_after: number;
+  unlocks: { id: string; name: string; points_cost: number }[] | null;
+};
+
+export type CommitInput = {
+  membership: string;
+  grossMinor: number;
+  ref: string;
+  reward: string | null;
+  voucher: string | null;
+  redeem: number;
+  quoteHash: string;
+  date?: string;
+  time?: string;
+};
+
+export async function commitSale(
+  input: CommitInput,
+): Promise<{ ok?: SaleResult; error?: string; stale?: boolean }> {
   const { supabase, merchant } = await requireStaffMerchant();
-  const membershipId = String(form.get("membership") ?? "");
-  const ref = String(form.get("ref") ?? "").trim();
-  const date = String(form.get("date") ?? "");
-  const time = String(form.get("time") ?? "");
-  const redeem = Math.max(0, Math.floor(Number(form.get("redeem") ?? 0) || 0));
-  if (!membershipId) return { error: "Choose a customer." };
-  let grossMinor: number;
-  try {
-    grossMinor = toMinor(String(form.get("gross") ?? ""));
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
-  if (grossMinor <= 0) return { error: "Enter the bill amount." };
+  if (!input.membership) return { error: "Choose a customer." };
+  if (!(input.grossMinor > 0)) return { error: "Enter the bill amount." };
   // date and time are the shop's wall clock, read in the merchant's time zone
   let orderedAt: string | null = null;
   try {
-    orderedAt = date ? zonedToUtc(date, time, merchant.timezone).toISOString() : null;
+    orderedAt = input.date ? zonedToUtc(input.date, input.time ?? "", merchant.timezone).toISOString() : null;
   } catch (e) {
     return { error: (e as Error).message };
   }
-  const { data: quote, error: qErr } = await supabase.rpc("quote_order", {
-    p_membership: membershipId,
-    p_gross_minor: grossMinor,
-    p_redeem_points: redeem,
-  });
-  if (qErr) return { error: qErr.message };
-  const { error } = await supabase.rpc("record_order", {
+  const { data, error } = await supabase.rpc("commit_sale", {
     p_merchant: merchant.id,
-    p_membership: membershipId,
-    p_amount_minor: grossMinor,
-    p_external_ref: ref,
+    p_membership: input.membership,
+    p_gross_minor: input.grossMinor,
+    p_external_ref: input.ref,
+    p_reward: input.reward,
+    p_voucher: input.voucher,
+    p_redeem_points: input.redeem,
+    p_quote_hash: input.quoteHash,
     p_outlet: null,
-    p_redeem_points: redeem,
     p_ordered_at: orderedAt,
   });
+  if (error) {
+    if (error.message.includes("stale_quote")) return { stale: true, error: "The balance changed. Check the new numbers and confirm again." };
+    return { error: error.message };
+  }
+  revalidatePath("/dashboard", "layout");
+  return { ok: data as SaleResult };
+}
+
+export async function voidSale(orderId: string): Promise<{ error?: string }> {
+  const { supabase } = await requireStaffMerchant();
+  const { error } = await supabase.rpc("void_sale", { p_order: orderId });
   if (error) return { error: error.message };
   revalidatePath("/dashboard", "layout");
-  return { ok: { ref: ref || "(auto)", quote: quote as Quote } };
+  return {};
 }

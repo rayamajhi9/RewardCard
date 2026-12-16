@@ -52,13 +52,16 @@
 
 @layer components {
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-medium text-on-accent transition-[background-color,transform] duration-100 hover:bg-accent-hover active:translate-y-px active:bg-accent-hover active:shadow-inner motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 disabled:hover:bg-accent;
   }
   .btn-quiet {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-1.5 text-sm text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-1.5 text-sm text-ink transition-[background-color,transform] duration-100 hover:bg-surface-muted active:translate-y-px active:bg-line motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 disabled:hover:bg-surface;
   }
   .input {
     @apply min-h-10 w-full rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/30;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-md bg-surface-muted motion-reduce:animate-none;
   }
   .label {
     @apply mb-1 block text-xs font-medium uppercase tracking-wide text-subtle;

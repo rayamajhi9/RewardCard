@@ -6,6 +6,7 @@ import { formatMoney, formatPoints } from "@/lib/money";
 type OrderRow = {
   id: string;
   external_ref: string | null;
+  voided_at: string | null;
   ordered_at: string;
   amount_minor: number;
   points_redeemed: number;
@@ -25,7 +26,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
 
   let query = supabase
     .from("orders")
-    .select("id, external_ref, ordered_at, amount_minor, points_redeemed, discount_minor, net_minor, membership_id")
+    .select("id, external_ref, ordered_at, amount_minor, points_redeemed, discount_minor, net_minor, membership_id, voided_at")
     .eq("merchant_id", merchant.id)
     .order("ordered_at", { ascending: false })
     .limit(500);
@@ -39,7 +40,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
   const rows = (orders ?? []) as OrderRow[];
   const orderIds = rows.map((o) => o.id);
   const { data: earned } = orderIds.length
-    ? await supabase.from("points_ledger").select("order_id, delta").in("order_id", orderIds).gt("delta", 0)
+    ? await supabase.from("points_ledger").select("order_id, delta").in("order_id", orderIds).eq("kind", "earn_order")
     : { data: [] as { order_id: string; delta: number }[] };
   const earnedBy = new Map<string, number>();
   for (const e of earned ?? []) earnedBy.set(e.order_id!, (earnedBy.get(e.order_id!) ?? 0) + e.delta);
@@ -104,7 +105,10 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
               <tr key={o.id}>
                 <td className="whitespace-nowrap">{new Date(o.ordered_at).toLocaleString("en", { timeZone: merchant.timezone })}</td>
                 <td>{o.membership_id ? nameBy.get(o.membership_id) : "—"}</td>
-                <td>{o.external_ref}</td>
+                <td>
+                  {o.external_ref}
+                  {o.voided_at && <span className="ml-2 text-xs font-medium text-danger">Voided</span>}
+                </td>
                 <td>{money(o.amount_minor)}</td>
                 <td>{money(o.discount_minor)}</td>
                 <td className="font-medium">{money(o.net_minor)}</td>

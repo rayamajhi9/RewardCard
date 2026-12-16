@@ -19,7 +19,7 @@ export default function RewardForm({ reward, currency }: { reward?: Reward; curr
       </button>
     );
   const valueDefault =
-    reward?.kind === "amount_off" ? String((reward.value ?? 0) / 100) : reward?.value ? String(reward.value) : "";
+    reward?.kind === "percent_off" ? (reward.value ? String(reward.value) : "") : reward?.value ? String(reward.value / 100) : "";
   return (
     <form action={action} className="grid gap-3 md:grid-cols-6">
       {reward && <input type="hidden" name="id" value={reward.id} />}
@@ -47,13 +47,14 @@ export default function RewardForm({ reward, currency }: { reward?: Reward; curr
       </div>
       <div>
         <label className="label" htmlFor={`value-${reward?.id ?? "new"}`}>
-          {kind === "percent_off" ? "Percent" : kind === "amount_off" ? `Amount (${currency})` : "Value"}
+          {kind === "percent_off" ? "Percent" : kind === "amount_off" ? `Amount (${currency})` : `Item price (${currency})`}
         </label>
         <input
           id={`value-${reward?.id ?? "new"}`}
           name="value"
-          disabled={kind === "item"}
-          defaultValue={valueDefault}
+          key={kind}
+          defaultValue={kind === reward?.kind ? valueDefault : ""}
+          placeholder={kind === "item" ? "Optional" : undefined}
           inputMode="decimal"
           className="input"
         />
@@ -84,7 +85,20 @@ export default function RewardForm({ reward, currency }: { reward?: Reward; curr
           className="input"
         />
       </div>
-      <div className="md:col-span-5">
+      <div>
+        <label className="label" htmlFor={`minbill-${reward?.id ?? "new"}`}>
+          Min. bill ({currency})
+        </label>
+        <input
+          id={`minbill-${reward?.id ?? "new"}`}
+          name="min_bill"
+          inputMode="decimal"
+          placeholder="None"
+          defaultValue={reward?.min_bill_minor ? String(reward.min_bill_minor / 100) : ""}
+          className="input"
+        />
+      </div>
+      <div className="md:col-span-4">
         <label className="label" htmlFor={`desc-${reward?.id ?? "new"}`}>
           Description for customers
         </label>

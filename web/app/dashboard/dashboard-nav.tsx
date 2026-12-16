@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Calculator,
+  Loader2,
   ExternalLink,
   FileSpreadsheet,
   Gift,
@@ -51,6 +52,14 @@ const GROUPS: { title: string; items: Item[] }[] = [
 const DOCK = ["/dashboard", "/dashboard/till", "/dashboard/customers", "/dashboard/vouchers"];
 const ALL = GROUPS.flatMap((g) => g.items);
 
+// A small spinner inside the link that was just pressed, until the page arrives.
+function Pending({ className = "" }: { className?: string }) {
+  const { pending } = useLinkStatus();
+  return pending ? (
+    <Loader2 aria-hidden size={14} className={`animate-spin motion-reduce:animate-none ${className}`} />
+  ) : null;
+}
+
 function isActive(pathname: string, href: string) {
   return href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
 }
@@ -76,6 +85,7 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
                   >
                     <Icon aria-hidden size={18} strokeWidth={active ? 2.25 : 1.75} />
                     {label}
+                    <Pending className="ml-auto text-subtle" />
                   </Link>
                 </li>
               );
@@ -147,6 +157,7 @@ export default function DashboardNav({
           <>
             <Link href="/dashboard/till" className="btn mx-1">
               <Calculator aria-hidden size={16} /> Record an order
+              <Pending />
             </Link>
             <nav aria-label="Dashboard" className="flex-1 overflow-y-auto">
               <NavList pathname={pathname} />
@@ -204,12 +215,13 @@ export default function DashboardNav({
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium ${
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-medium active:bg-surface-muted ${
                   active ? "text-accent" : "text-muted hover:text-ink"
                 }`}
               >
                 <Icon aria-hidden size={20} strokeWidth={active ? 2.25 : 1.75} />
                 {label}
+                <Pending className="absolute top-1.5 right-1/4" />
               </Link>
             );
           })}
