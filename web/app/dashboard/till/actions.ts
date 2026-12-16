@@ -20,23 +20,6 @@ export type Quote = {
   visits_after: number;
 };
 
-export async function quoteOrder(membershipId: string, gross: string, redeem: number) {
-  const { supabase } = await requireStaffMerchant();
-  let grossMinor: number;
-  try {
-    grossMinor = toMinor(gross || 0);
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
-  const { data, error } = await supabase.rpc("quote_order", {
-    p_membership: membershipId,
-    p_gross_minor: grossMinor,
-    p_redeem_points: Math.max(0, Math.floor(redeem || 0)),
-  });
-  if (error) return { error: error.message };
-  return { quote: data as Quote };
-}
-
 export type RecordResult = { error?: string; ok?: { ref: string; quote: Quote } };
 
 export async function recordOrder(_: RecordResult | null, form: FormData): Promise<RecordResult> {

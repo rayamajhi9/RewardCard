@@ -21,8 +21,8 @@ export default async function TillPage({ searchParams }: PageProps<"/dashboard/t
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Record an order</h1>
-        <p className="mt-1 text-sm text-stone-600">
-          Points earned on this bill can be spent on it straight away. The preview updates as you type.
+        <p className="mt-1 text-sm text-muted">
+          Pick the customer, type the bill amount, and the preview shows what they pay and earn.
         </p>
       </div>
       {members.length === 0 ? (
