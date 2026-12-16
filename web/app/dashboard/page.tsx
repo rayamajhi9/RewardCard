@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Calculator, ReceiptText, Users } from "lucide-react";
 import { requireStaffMerchant } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { formatMoney, formatPoints } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGroup } from "@/components/ui/stat";
@@ -35,7 +36,28 @@ type Kpis = {
 export const metadata = { title: "Overview" };
 
 export default async function Overview() {
-  const { supabase, merchant } = await requireStaffMerchant();
+  const { supabase, merchant, role } = await requireStaffMerchant();
+  // the plain staff role looks up and enrols customers; totals aren't for them
+  if (!can(role, "reports")) {
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="Overview" description={`Welcome to ${merchant.name}.`} />
+        <div className="panel">
+          <EmptyState
+            icon={Users}
+            title="Look up or add a customer"
+            action={
+              <Link href="/dashboard/customers" className="btn">
+                Go to Customers
+              </Link>
+            }
+          >
+            Your role can find customers, check their points and sign up new ones.
+          </EmptyState>
+        </div>
+      </div>
+    );
+  }
   // totals are worked out in the database: lists stop at 1,000 rows
   const [kpiRes, orders] = await Promise.all([
     supabase.rpc("merchant_kpis", { p_merchant: merchant.id, p_days: DAYS }),

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaffMerchant } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { parseCsv } from "@/lib/csv";
 import { toMinor } from "@/lib/money";
 import { zonedToUtc } from "@/lib/time";
@@ -22,7 +23,7 @@ export type ImportResult = { imported: number; skipped: number; errors: string[]
 // recorded oldest first so brackets and balances build up in order.
 export async function importOrders(_: ImportResult | null, form: FormData): Promise<ImportResult> {
   const { supabase, merchant, role } = await requireStaffMerchant();
-  if (role !== "owner" && role !== "manager") return { error: "Only owners and managers can import." };
+  if (!can(role, "data")) return { error: "Only owners and admins can import." };
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV file." };
   if (file.size > 2_000_000) return { error: "File is over 2 MB. Split it into smaller files." };

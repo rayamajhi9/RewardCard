@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { requireStaffMerchant } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { searchMembers, type MemberRow } from "@/lib/members";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,6 +11,18 @@ export const metadata = { title: "Till" };
 
 export default async function TillPage({ searchParams }: PageProps<"/dashboard/till">) {
   const { supabase, merchant, role } = await requireStaffMerchant();
+  if (!can(role, "sell")) {
+    return (
+      <div className="flex flex-col gap-5">
+        <PageHeader title="Record an order" />
+        <div className="panel">
+          <EmptyState icon={UserPlus} title="Your role can't record sales">
+            Ask an owner or admin if you need to use the till.
+          </EmptyState>
+        </div>
+      </div>
+    );
+  }
   const sp = await searchParams;
   const preselect = typeof sp.member === "string" ? sp.member : "";
   // the newest customers load with the page; the till searches the database for the rest
@@ -43,7 +56,7 @@ export default async function TillPage({ searchParams }: PageProps<"/dashboard/t
           merchantId={merchant.id}
           currency={merchant.currency}
           preselect={preselect}
-          canVoid={role === "owner" || role === "manager"}
+          canVoid={can(role, "void")}
           members={members.map((m) => ({
             id: m.id,
             name: m.customer?.name || "Unnamed member",

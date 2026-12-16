@@ -1,5 +1,6 @@
 import { Download, FileJson, FileSpreadsheet } from "lucide-react";
 import { requireStaffMerchant } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/page-header";
 import ImportForm from "./import-form";
 
@@ -15,7 +16,7 @@ const EXPORTS = [
 
 export default async function DataPage() {
   const { role } = await requireStaffMerchant();
-  const canImport = role === "owner" || role === "manager";
+  const canImport = can(role, "data");
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -73,7 +74,7 @@ export default async function DataPage() {
           {canImport ? (
             <ImportForm />
           ) : (
-            <p className="notice notice-info">Only owners and managers can import. Ask one of them to run it.</p>
+            <p className="notice notice-info">Only owners and admins can import. Ask one of them to run it.</p>
           )}
         </div>
       </section>
