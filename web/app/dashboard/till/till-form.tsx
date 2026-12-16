@@ -24,9 +24,9 @@ const MAX = 2147483647;
 const VOUCHER_CODE = /^[0-9a-f]{8}$/i;
 const SHOWN_REWARDS = 4;
 
-function grossToMinor(gross: string): number | null {
+function grossToMinor(gross: string, currency: string): number | null {
   try {
-    const m = toMinor(gross);
+    const m = toMinor(gross, currency);
     return m > 0 ? m : null;
   } catch {
     return null;
@@ -115,7 +115,7 @@ export default function TillForm({
     members.find((m) => m.id === membership) ??
     found?.rows.find((m) => m.id === membership) ??
     null;
-  const grossMinor = grossToMinor(gross);
+  const grossMinor = grossToMinor(gross, currency);
   const grossInvalid = gross.trim() !== "" && grossMinor === null;
   const ready = Boolean(member && grossMinor);
 
@@ -667,7 +667,7 @@ export default function TillForm({
                   {shown.max_points > 0
                     ? `Max = ${formatPoints(shown.max_points)} pts = ${money(shown.max_points_discount_minor)} off${
                         shown.reward_cost ? " (after the reward)" : ""
-                      }. Spent in whole ${currency === "NPR" ? "rupees" : "units"}.`
+                      }. Spent in whole ${currency === "NPR" ? "rupees" : `${currency} units`}.`
                     : `Not enough points for a discount on this bill (${rate} pts = ${money(100)}).`}
                   {mode === "custom" &&
                     requested > shown.points_redeemed &&

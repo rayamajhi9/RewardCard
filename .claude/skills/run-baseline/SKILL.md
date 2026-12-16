@@ -13,6 +13,7 @@ From the repo root unless noted.
 cd web
 npm ci                       # only if node_modules is missing or package-lock changed
 npm run lint
+npm test                     # Vitest unit tests for lib/ helpers (money, currencies, ...)
 NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy npm run build
 npx tsc --noEmit             # after the build: it needs the generated PageProps/LayoutProps types
 ```

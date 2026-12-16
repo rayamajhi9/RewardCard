@@ -5,6 +5,7 @@ import { timeZones } from "@/lib/time-zones";
 import { redirect } from "next/navigation";
 import { MERCHANT_COOKIE, requireUser } from "@/lib/session";
 import { COUNTRIES } from "@/lib/brand";
+import { isCurrency } from "@/lib/currencies";
 
 // Onboarding step 1: create the shop. Currency is fixed from here on, so it is
 // asked together with the name, link, country and time zone.
@@ -17,7 +18,7 @@ export async function createMerchant(_: string | null, form: FormData): Promise<
   const timezone = String(form.get("timezone") ?? "Asia/Kathmandu").trim();
   if (!name) return "Enter your business name.";
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) return "Link name: 3 to 40 lowercase letters, numbers or dashes.";
-  if (!["NPR", "USD", "INR", "EUR", "GBP", "AUD"].includes(currency)) return "Choose a currency from the list.";
+  if (!isCurrency(currency)) return "Choose a currency from the list.";
   if (!(COUNTRIES as readonly string[]).includes(country)) return "Choose a country from the list.";
   if (!timeZones().includes(timezone)) return "Choose a time zone from the list.";
   const { data: id, error } = await supabase.rpc("create_merchant", { p_name: name, p_slug: slug, p_currency: currency });

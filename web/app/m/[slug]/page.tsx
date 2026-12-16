@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unitOf } from "@/lib/currencies";
 import { getMemberContext, unreadCount } from "@/lib/member";
 import { MemberShell, Shell } from "./member-shell";
 import OfferPopup from "./offer-popup";
@@ -102,7 +103,7 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   const ms = nextMilestone((rules ?? []) as Rule[], membership.lifetime_spend_minor, membership.visit_count, money);
   const refs = new Map((orders ?? []).map((o) => [o.id, o.external_ref]));
   const orderedAt = new Map((orders ?? []).map((o) => [o.id, o.ordered_at as string]));
-  const worth = Math.round((membership.points_balance * 100) / rate);
+  const worth = Math.round((membership.points_balance * unitOf(merchant.currency)) / rate);
 
   const popup = (offers ?? []).find((o) => o.show_popup);
   const endDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: merchant.timezone });

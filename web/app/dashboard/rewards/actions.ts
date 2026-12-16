@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireStaffMerchant } from "@/lib/session";
 import { toMinor } from "@/lib/money";
 
-function parse(form: FormData) {
+function parse(form: FormData, currency: string) {
   const name = String(form.get("name") ?? "").trim();
   const description = String(form.get("description") ?? "").trim() || null;
   const kind = String(form.get("kind") ?? "item");
@@ -18,15 +18,15 @@ function parse(form: FormData) {
     value = Math.floor(Number(valueRaw));
     if (!(value > 0 && value <= 100)) throw new Error("Percent must be between 1 and 100.");
   } else if (kind === "amount_off") {
-    value = toMinor(valueRaw);
+    value = toMinor(valueRaw, currency);
     if (value <= 0) throw new Error("Enter the amount off.");
   } else if (valueRaw) {
     // a free item's menu price: the till takes it off the bill
-    value = toMinor(valueRaw);
+    value = toMinor(valueRaw, currency);
     if (value <= 0) value = null;
   }
   const minBillRaw = String(form.get("min_bill") ?? "").trim();
-  const min_bill_minor = minBillRaw ? toMinor(minBillRaw) || null : null;
+  const min_bill_minor = minBillRaw ? toMinor(minBillRaw, currency) || null : null;
   if (!name) throw new Error("Give the reward a name.");
   if (!(points > 0)) throw new Error("Points needed must be more than 0.");
   if (stock !== null && !(stock >= 0)) throw new Error("Stock must be 0 or more, or empty for unlimited.");
@@ -36,7 +36,7 @@ function parse(form: FormData) {
 export async function saveReward(_: string | null, form: FormData): Promise<string | null> {
   const { supabase, merchant } = await requireStaffMerchant();
   try {
-    const row = parse(form);
+    const row = parse(form, merchant.currency);
     const id = String(form.get("id") ?? "");
     const { error } = id
       ? await supabase.from("rewards").update(row).eq("id", id).eq("merchant_id", merchant.id)

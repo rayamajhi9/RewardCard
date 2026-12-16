@@ -47,7 +47,7 @@ export async function importOrders(_: ImportResult | null, form: FormData): Prom
           name: cell("customer_name"),
           contact: cell("contact"),
           at,
-          gross: toMinor(cell("gross_amount")),
+          gross: toMinor(cell("gross_amount"), merchant.currency),
           ref: cell("ref"),
           redeem: Math.max(0, Math.floor(Number(cell("points_redeemed") || 0)) || 0),
         },

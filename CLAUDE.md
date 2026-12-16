@@ -23,6 +23,7 @@ Read these before changing anything:
 Run from `web/` unless noted. The skill `run-baseline` has the full procedure, including container quirks.
 
 - `npm run lint`
+- `npm test` (Vitest unit tests for `web/lib` helpers)
 - `npm run build` (also generates the `PageProps`/`LayoutProps` types; run `npx tsc --noEmit` only after a build or `npx next typegen`)
 - From the repo root: `npx supabase start -x gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor` then `npx supabase test db`
 
@@ -35,7 +36,7 @@ Run from `web/` unless noted. The skill `run-baseline` has the full procedure, i
 5. Never drop, loosen or bypass an RLS policy without a written, approved security design. Tightening is allowed but goes through the phase plan.
 6. Authoritative balances and money are computed only in the database (`quote_sale`, `commit_sale`, ledger triggers). The browser may preview, never decide.
 7. `points_ledger` is append-only. Corrections are `reversal` or `adjust` rows, never updates or deletes.
-8. Money is integer minor units plus an ISO 4217 code. No floats for stored money.
+8. Money is integer minor units plus an ISO 4217 code. No floats for stored money. Decimals come from the currency (`currencies` table, mirrored in `web/lib/currencies.ts`): never assume 100; use `toMinor`/`formatMoney`/`minorToDecimal` in `web/lib/money.ts`.
 9. The same-order pool (points earned on a bill can pay for that bill) is a confirmed business rule. Do not change it silently.
 10. The future network ledger must be separate from `points_ledger`. Never reuse a merchant balance as a network balance.
 11. Every financial write must be traceable: who (`created_by`), where (`merchant_id`, `outlet_id`), why (`kind`, `rule_id`, `order_id`, `redemption_id`).
