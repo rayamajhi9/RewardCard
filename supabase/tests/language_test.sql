@@ -4,9 +4,9 @@ begin;
 select plan(9);
 
 insert into auth.users (id, email, aud, role) values
-  ('00000000-0000-0000-0000-000000000ea1', 'lang-owner@example.test', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-000000000ea2', 'lang-member@example.test', 'authenticated', 'authenticated'),
-  ('00000000-0000-0000-0000-000000000ea3', 'lang-other@example.test', 'authenticated', 'authenticated');
+  ('00000000-0000-0000-0000-000000000ea1', 'lt-owner@example.test', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000ea2', 'lt-member@example.test', 'authenticated', 'authenticated'),
+  ('00000000-0000-0000-0000-000000000ea3', 'lt-other@example.test', 'authenticated', 'authenticated');
 
 create function pg_temp.act_as(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);

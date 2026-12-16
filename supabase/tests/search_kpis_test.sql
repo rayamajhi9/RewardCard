@@ -18,10 +18,10 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000005a1');
 insert into t(merchant) select create_merchant('Search Cafe', 'search-cafe', 'NPR');
 reset role;
 
--- 1,205 members, the last one with a phone number typed with dashes
+-- 1,205 members (phones are stored in international form since 20261216180000)
 insert into customers(name, phone)
-  select 'Member ' || i, '98' || lpad(i::text, 8, '0') from generate_series(1, 1204) i;
-insert into customers(name, phone) values ('Zara Thapa', '980-555-1234');
+  select 'Member ' || i, '+97798' || lpad(i::text, 8, '0') from generate_series(1, 1204) i;
+insert into customers(name, phone) values ('Zara Thapa', '+9779805551234');
 insert into memberships(merchant_id, customer_id, created_at)
   select (select merchant from t), c.id, now() - make_interval(secs => 2000 - row_number() over (order by c.created_at, c.name))
     from customers c where c.name like 'Member %' or c.name = 'Zara Thapa';
@@ -41,7 +41,7 @@ select is((select total_count::int from search_members((select merchant from t))
 select is((select count(*)::int from search_members((select merchant from t), null, 'recent', 500)), 200,
   'one page is at most 200 rows');
 select is((select name from search_members((select merchant from t), '5551234') limit 1), 'Zara Thapa',
-  'phone digits match however the number was stored');
+  'the last digits of a phone number find the member');
 select is((select name from search_members((select merchant from t), 'zara') limit 1), 'Zara Thapa',
   'names match without regard to case');
 select is((select count(*)::int from search_members((select merchant from t), 'nobody-like-this')), 0, 'no match, no rows');
