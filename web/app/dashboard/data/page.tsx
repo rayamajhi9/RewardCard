@@ -72,6 +72,7 @@ export default async function DataPage() {
             <p className="max-w-2xl text-sm text-muted">
               These numbers are not in international form, so customers can&apos;t sign in with them and SMS can&apos;t reach
               them. Check each one and save it with its country code.
+              {phones.length >= 1000 && " Showing the first 1,000; fix these and the rest appear."}
             </p>
             <div className="overflow-x-auto">
               <table className="table table-stack">
@@ -94,7 +95,7 @@ export default async function DataPage() {
                           <PhoneFixForm customer={p.customer_id} suggestion={p.suggestion ? formatPhone(p.suggestion) : null} />
                         ) : (
                           <span className="text-sm text-subtle">
-                            This customer belongs to more than one shop or signs in themselves, so ask them to update it.
+                            This customer belongs to more than one shop or signs in themselves, so it can&apos;t be changed here. Contact RewardCard support.
                           </span>
                         )}
                       </td>

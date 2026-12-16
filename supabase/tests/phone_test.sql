@@ -1,7 +1,7 @@
 -- Run with: npx supabase test db
 -- Phone numbers in international form (E.164), and the review list for old ones.
 begin;
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-000000000fa1', 'ph-owner@example.test',   'authenticated', 'authenticated'),
@@ -42,19 +42,26 @@ select is((select enrol_member(m, 'Sita again', '+977 9800000301') from t), (sel
 select throws_ok($$ select enrol_member(m, 'Nobody', '12345') from t $$,
   'Enter the phone number with its country code, like +977 98XXXXXXXX.', 'a number that can''t be read is refused');
 
--- old numbers saved before this migration (simulated: the check is "not valid", so seed as superuser without it)
+-- old numbers saved before this migration (simulated: seed as superuser with the phone check off)
 reset role;
-alter table customers drop constraint customers_phone_e164;
+alter table customers disable trigger customers_phone_check;
 insert into customers(name, phone) values ('Legacy', '01-4412345'), ('Shared', '061-555555');
-alter table customers add constraint customers_phone_e164 check (phone ~ '^\+[1-9][0-9]{6,14}$') not valid;
-update t set legacy_c = (select id from customers where name = 'Legacy'), shared_c = (select id from customers where name = 'Shared');
+alter table customers enable trigger customers_phone_check;
+-- a customer with an old number can still be updated otherwise (sign-in, name, language)
+select lives_ok($$ update customers set name = 'Shared S', preferred_language = 'en' where name = 'Shared' $$,
+  'a customer with an old number can still be updated');
+select throws_ok($$ update customers set phone = '061-555556' where name = 'Shared S' $$, '23514', null,
+  'but a changed number must be international');
+select throws_ok($$ insert into customers(name, phone) values ('New', '9800000777') $$, '23514', null,
+  'and a new customer''s number too');
+update t set legacy_c = (select id from customers where name = 'Legacy'), shared_c = (select id from customers where name = 'Shared S');
 insert into memberships(merchant_id, customer_id) select m, legacy_c from t union all select m, shared_c from t union all select other, shared_c from t;
 insert into staff(merchant_id, user_id, role) select m, '00000000-0000-0000-0000-000000000fa2', 'cashier' from t;
 set local role authenticated;
 
 select pg_temp.act_as('00000000-0000-0000-0000-000000000fa1');
 select is((select count(*)::int from phone_review((select m from t))), 2, 'the review lists this shop''s two old numbers');
-select is((select editable from phone_review((select m from t)) where name = 'Shared'), false,
+select is((select editable from phone_review((select m from t)) where name = 'Shared S'), false,
   'a customer of two shops can''t be edited here');
 select throws_ok($$ select set_member_phone(m, shared_c, '+977 9800000999') from t $$, null, 'so changing it is refused');
 select is((select set_member_phone(m, legacy_c, '9800000302') from t), '+9779800000302', 'the owner fixes a number');
@@ -62,7 +69,7 @@ reset role;
 select is((select phone_raw from customers where id = (select legacy_c from t)), '01-4412345', 'the old text is kept');
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-000000000fa1');
-select throws_ok($$ select set_member_phone(m, legacy_c, '9800000301') from t $$, 'Another customer already has +9779800000301.',
+select throws_ok($$ select set_member_phone(m, legacy_c, '9800000301') from t $$, 'That number can''t be used for this customer. Check it with them.',
   'two customers can''t share a number');
 
 select pg_temp.act_as('00000000-0000-0000-0000-000000000fa2');
