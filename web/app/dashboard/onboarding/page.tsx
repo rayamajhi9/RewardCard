@@ -10,6 +10,8 @@ import { loadMerchantSettings } from "../settings/load";
 import { OutletForm, type Outlet } from "../outlets/outlet-form";
 import { InviteForm } from "../staff/staff-forms";
 import ShopForm from "./shop-form";
+import { PlanChooser } from "../billing/plan-chooser";
+import { lastDay, stateSentence, type BillingOverview } from "@/lib/billing";
 
 export const metadata = { title: "Set up your shop" };
 
@@ -20,6 +22,7 @@ const STEPS = [
   { title: "Programme", lead: "How much of a bill points may pay for. Earning rules start from sensible defaults." },
   { title: "Staff", lead: "Invite the people who will use the till. You can skip this and do it later." },
   { title: "Customer card", lead: "How your card looks to customers." },
+  { title: "Plan", lead: "You start with a free 14-day Growth trial. Choose a plan now, or later on the Billing page." },
   { title: "Review and open", lead: "Check the essentials, then open the shop so customers can join." },
 ];
 
@@ -107,6 +110,27 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/dashb
       );
     } else if (step === 6) {
       body = <BrandingForm m={settings} />;
+    } else if (step === 7) {
+      const { data, error: e } = await supabase.rpc("billing_overview", { p_merchant: merchant.id });
+      if (e) throw e;
+      const b = data as BillingOverview;
+      body = (
+        <div className="flex flex-col gap-4">
+          <p className="text-sm">{stateSentence(b, merchant.timezone)}</p>
+          {b.can_manage ? (
+            <PlanChooser plan={b.plan} state={b.state} prices={b.prices} pay_currency={b.pay_currency} open_invoice={b.open_invoice} paidUntil={lastDay(b.period_end, merchant.timezone)} />
+          ) : (
+            <p className="text-sm text-muted">Only the shop&apos;s owner can choose the plan.</p>
+          )}
+          <p className="text-sm text-muted">
+            Choosing a paid plan gives you an invoice to pay. See it any time on the{" "}
+            <Link href="/dashboard/billing" className="font-medium underline">
+              Billing page
+            </Link>
+            .
+          </p>
+        </div>
+      );
     } else {
       const [{ count: outlets }, { count: staff }] = await Promise.all([
         supabase.from("outlets").select("id", { count: "exact", head: true }).eq("merchant_id", merchant.id).eq("status", "active"),

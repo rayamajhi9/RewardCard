@@ -26,3 +26,15 @@ export const noPaymentProvider: PaymentProvider = {
     return null;
   },
 };
+
+// Manual payments (Phase 4): eSewa and Khalti have no autopay and Stripe doesn't
+// serve Nepal, so shops pay each invoice themselves and a RewardCard owner records
+// it in /admin. BILLING_PAYMENT_DETAILS holds RewardCard's bank, eSewa or Khalti
+// details as plain text (one item per line); it is shown on the Billing page.
+export function manualPaymentDetails(): string[] {
+  return (process.env.BILLING_PAYMENT_DETAILS ?? "")
+    .split(/\\n|\n/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 12);
+}
