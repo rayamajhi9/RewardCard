@@ -66,7 +66,7 @@ export default async function VouchersPage() {
               const c = r.membership?.customer;
               const live = r.status === "available" || r.status === "pending";
               return (
-                <tr key={r.id} className={live ? "" : "text-stone-400"}>
+                <tr key={r.id} className={live ? "" : "text-subtle"}>
                   <td className="font-mono">{r.claim_code}</td>
                   <td>{r.reward?.name ?? "Removed reward"}</td>
                   <td>{c?.name || c?.email || "Member"}</td>

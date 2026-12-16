@@ -40,7 +40,7 @@ export default async function RewardsPage() {
           </thead>
           <tbody>
             {rewards.map((r) => (
-              <tr key={r.id} className={r.active ? "" : "text-stone-400"}>
+              <tr key={r.id} className={r.active ? "" : "text-subtle"}>
                 <td>
                   <div className="font-medium">{r.name}</div>
                   <div className="text-xs text-stone-500">

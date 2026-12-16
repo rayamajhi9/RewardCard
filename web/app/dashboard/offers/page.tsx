@@ -51,7 +51,7 @@ export default async function OffersPage() {
               const e = new Date(o.ends_at).getTime();
               const status = e <= now ? "Ended" : s > now ? "Scheduled" : "Live";
               return (
-                <tr key={o.id} className={status === "Ended" ? "text-stone-400" : ""}>
+                <tr key={o.id} className={status === "Ended" ? "text-subtle" : ""}>
                   <td>
                     <div className="font-medium">{o.title}</div>
                     {o.body && <div className="max-w-md text-xs text-stone-500">{o.body}</div>}
