@@ -1,5 +1,5 @@
 # Plan: platform super-admin (moved ahead from Phase 4)
-Status: draft, waiting for the owner's approval
+Status: approved by the owner on 2026-12-16 (all proposed defaults)
 
 The owner asked for the super-admin before the rest of Phase 3 (tasks 6 and 7: email/SMS providers, gate test and report). This plan covers only the **platform administration** part of Phase 4. Plans, subscriptions, billing and entitlements stay in Phase 4.
 
