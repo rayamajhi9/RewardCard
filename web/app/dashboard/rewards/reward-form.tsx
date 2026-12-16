@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState } from "react";
+import { minorToInput } from "@/lib/money";
 import { Pencil, Plus } from "lucide-react";
 import { saveReward } from "./actions";
 import type { Reward } from "@/lib/rewards";
@@ -57,7 +58,7 @@ function RewardForm({ reward, currency, onDone }: { reward?: Reward; currency: s
   }, null);
   const id = (f: string) => `${f}-${reward?.id ?? "new"}`;
   const valueDefault =
-    reward?.kind === "percent_off" ? (reward.value ? String(reward.value) : "") : reward?.value ? String(reward.value / 100) : "";
+    reward?.kind === "percent_off" ? (reward.value ? String(reward.value) : "") : minorToInput(reward?.value, currency);
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       {reward && <input type="hidden" name="id" value={reward.id} />}
@@ -146,7 +147,7 @@ function RewardForm({ reward, currency, onDone }: { reward?: Reward; currency: s
           name="min_bill"
           inputMode="decimal"
           placeholder="None"
-          defaultValue={reward?.min_bill_minor ? String(reward.min_bill_minor / 100) : ""}
+          defaultValue={minorToInput(reward?.min_bill_minor, currency)}
           className="input"
         />
       </div>

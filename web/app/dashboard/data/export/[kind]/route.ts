@@ -1,4 +1,5 @@
 import { requireStaffMerchant } from "@/lib/session";
+import { minorToDecimal } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { toCsv } from "@/lib/csv";
 import { fetchAll, listMembers } from "@/lib/members";
@@ -58,10 +59,10 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
             o.external_ref,
             m?.customer?.name,
             m?.customer?.email ?? m?.customer?.phone,
-            (o.amount_minor / 100).toFixed(2),
+            minorToDecimal(o.amount_minor, merchant.currency),
             o.points_redeemed,
-            (o.discount_minor / 100).toFixed(2),
-            (o.net_minor / 100).toFixed(2),
+            minorToDecimal(o.discount_minor, merchant.currency),
+            minorToDecimal(o.net_minor, merchant.currency),
             o.redeem_rate,
             merchant.currency,
             o.voided_at ?? "",
@@ -79,7 +80,7 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
           m.customer?.name,
           m.customer?.email,
           m.customer?.phone,
-          (m.lifetime_spend_minor / 100).toFixed(2),
+          minorToDecimal(m.lifetime_spend_minor, merchant.currency),
           m.visit_count,
           m.points_balance,
           m.created_at,

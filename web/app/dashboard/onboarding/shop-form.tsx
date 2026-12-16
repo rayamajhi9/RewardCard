@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { CURRENCIES } from "@/lib/currencies";
 import { createMerchant } from "./actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
@@ -66,12 +67,11 @@ export default function ShopForm({ countries, zones }: { countries: { code: stri
           Currency
         </label>
         <select id="currency" name="currency" className="input" defaultValue="NPR">
-          <option value="NPR">NPR, Nepalese rupee</option>
-          <option value="USD">USD, US dollar</option>
-          <option value="INR">INR, Indian rupee</option>
-          <option value="EUR">EUR, euro</option>
-          <option value="GBP">GBP, British pound</option>
-          <option value="AUD">AUD, Australian dollar</option>
+          {Object.entries(CURRENCIES).map(([code, c]) => (
+            <option key={code} value={code}>
+              {code}, {c.name}
+            </option>
+          ))}
         </select>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">

@@ -17,12 +17,12 @@ async function closeRule(id: string) {
   if (error) throw new Error(error.message);
 }
 
-function parse(form: FormData) {
+function parse(form: FormData, currency: string) {
   const kind = String(form.get("kind")) as Basis;
   const basis = BASES.find((b) => b.kind === kind);
   if (!basis) throw new Error("Unknown rule type");
   const minRaw = String(form.get("min") ?? "");
-  const min = basis.money ? toMinor(minRaw) : Math.floor(Number(minRaw));
+  const min = basis.money ? toMinor(minRaw, currency) : Math.floor(Number(minRaw));
   const points = Math.floor(Number(form.get("points")));
   const rate = Math.floor(Number(form.get("redeem_rate")));
   if (!Number.isFinite(min) || min < 0) throw new Error("Threshold must be 0 or more");
@@ -34,7 +34,7 @@ function parse(form: FormData) {
 export async function saveRule(_: string | null, form: FormData): Promise<string | null> {
   try {
     const { supabase, merchant } = await requireStaffMerchant();
-    const rule = parse(form);
+    const rule = parse(form, merchant.currency);
     const replaces = String(form.get("replaces") ?? "");
     if (replaces) await closeRule(replaces);
     const { error } = await supabase.from("earning_rules").insert({ merchant_id: merchant.id, ...rule });

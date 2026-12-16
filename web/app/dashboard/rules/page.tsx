@@ -2,7 +2,7 @@ import { Trash2 } from "lucide-react";
 import { requireStaffMerchant } from "@/lib/session";
 import { listRules } from "@/lib/members";
 import { BASES, DEFAULT_RATE, type Rule } from "@/lib/engine";
-import { formatMoney, formatPoints } from "@/lib/money";
+import { formatMoney, formatPoints, fromMinor } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActionButton } from "@/components/ui/confirm-action";
 import RuleDialog, { WelcomeForm } from "./rule-form";
@@ -84,7 +84,7 @@ export default async function RulesPage() {
                               currency={merchant.currency}
                               replaces={r.id}
                               initial={{
-                                min: b.money ? String(r.params.min / 100) : String(r.params.min),
+                                min: b.money ? String(fromMinor(r.params.min, merchant.currency)) : String(r.params.min),
                                 points: String(r.params.points),
                                 redeem_rate: String(r.params.redeem_rate),
                               }}
