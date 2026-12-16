@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { requireStaffMerchant } from "@/lib/session";
-import { listMembers } from "@/lib/members";
+import { searchMembers, type MemberRow } from "@/lib/members";
 import { PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import TillForm from "./till-form";
@@ -10,9 +10,14 @@ export const metadata = { title: "Till" };
 
 export default async function TillPage({ searchParams }: PageProps<"/dashboard/till">) {
   const { supabase, merchant, role } = await requireStaffMerchant();
-  const members = await listMembers(supabase, merchant.id);
   const sp = await searchParams;
   const preselect = typeof sp.member === "string" ? sp.member : "";
+  // the newest customers load with the page; the till searches the database for the rest
+  const [first, chosen] = await Promise.all([
+    searchMembers(supabase, merchant.id, { limit: 30 }),
+    preselect ? searchMembers(supabase, merchant.id, { id: preselect, limit: 1 }) : null,
+  ]);
+  const members: MemberRow[] = [...(chosen?.rows ?? []), ...first.rows.filter((m) => m.id !== preselect)];
   return (
     <div className="flex flex-col gap-5">
       <PageHeader

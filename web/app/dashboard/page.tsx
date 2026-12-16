@@ -21,58 +21,50 @@ type OrderRow = {
   membership: { customer: { name: string | null } | null } | null;
 };
 
-export const metadata = { title: "Overview" };
+type Kpis = {
+  customers: number;
+  new_customers: number;
+  points_outstanding: number;
+  orders: number;
+  voided: number;
+  net_minor: number;
+  discount_minor: number;
+  daily: { day: string; net_minor: number }[];
+};
 
-// read the clock outside render-time purity checks
-function nowMs() {
-  return Date.now();
-}
+export const metadata = { title: "Overview" };
 
 export default async function Overview() {
   const { supabase, merchant } = await requireStaffMerchant();
-  const [members, orders] = await Promise.all([
-    supabase.from("memberships").select("points_balance, created_at").eq("merchant_id", merchant.id),
+  // totals are worked out in the database: lists stop at 1,000 rows
+  const [kpiRes, orders] = await Promise.all([
+    supabase.rpc("merchant_kpis", { p_merchant: merchant.id, p_days: DAYS }),
     supabase
       .from("orders")
       .select(
         "id, external_ref, ordered_at, amount_minor, discount_minor, net_minor, voided_at, membership:memberships(customer:customers(name))",
       )
       .eq("merchant_id", merchant.id)
-      .order("ordered_at", { ascending: false }),
+      .order("ordered_at", { ascending: false })
+      .limit(6),
   ]);
-  if (members.error) throw members.error;
+  if (kpiRes.error) throw kpiRes.error;
   if (orders.error) throw orders.error;
+  const kpi = kpiRes.data as Kpis;
 
-  const all = (orders.data ?? []) as unknown as OrderRow[];
-  // voided bills were undone at the till; they don't count as sales
-  const live = all.filter((o) => !o.voided_at);
+  const recent = (orders.data ?? []) as unknown as OrderRow[];
   const money = (m: number) => formatMoney(m, merchant.currency);
   const sum = <T,>(rows: T[], f: (r: T) => number) => rows.reduce((a, r) => a + (f(r) ?? 0), 0);
 
   // net sales per day for the last two weeks, in the shop's own time zone
-  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: merchant.timezone });
-  const dayLong = new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: merchant.timezone,
-  });
-  const dayShort = new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: merchant.timezone });
-  const byDay = new Map<string, number>();
-  for (const o of live) {
-    const k = dayKey.format(new Date(o.ordered_at));
-    byDay.set(k, (byDay.get(k) ?? 0) + o.net_minor);
-  }
-  const now = nowMs();
-  const bars: Bar[] = Array.from({ length: DAYS }, (_, i) => {
-    const d = new Date(now - (DAYS - 1 - i) * 86400000);
-    const k = dayKey.format(d);
-    const v = byDay.get(k) ?? 0;
-    return { key: k, label: dayLong.format(d), short: dayShort.format(d), value: v, display: money(v) };
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...o, timeZone: "UTC" });
+  const dayLong = fmt({ weekday: "short", day: "numeric", month: "short" });
+  const dayShort = fmt({ day: "numeric" });
+  const bars: Bar[] = kpi.daily.map(({ day, net_minor }) => {
+    const d = new Date(`${day}T00:00:00Z`); // a calendar date, so format it in UTC
+    return { key: day, label: dayLong.format(d), short: dayShort.format(d), value: net_minor, display: money(net_minor) };
   });
   const fortnight = sum(bars, (b) => b.value);
-  const recent = all.slice(0, 6);
-  const newMembers = (members.data ?? []).filter((m) => now - new Date(m.created_at).getTime() < DAYS * 86400000).length;
 
   return (
     <div className="flex flex-col gap-6">
@@ -87,17 +79,17 @@ export default async function Overview() {
       />
 
       <StatGroup cols={5}>
-        <Stat label="Customers" value={formatPoints(members.data.length)} note={`${newMembers} joined in ${DAYS} days`} />
+        <Stat label="Customers" value={formatPoints(kpi.customers)} note={`${kpi.new_customers} joined in ${DAYS} days`} />
         <Stat
           label="Orders"
-          value={formatPoints(live.length)}
-          note={all.length > live.length ? `${all.length - live.length} voided, not counted` : undefined}
+          value={formatPoints(kpi.orders)}
+          note={kpi.voided > 0 ? `${kpi.voided} voided, not counted` : undefined}
         />
-        <Stat label="Net revenue" value={money(sum(live, (o) => o.net_minor))} />
-        <Stat label="Paid with points" value={money(sum(live, (o) => o.discount_minor))} note="Discounts at the till" />
+        <Stat label="Net revenue" value={money(kpi.net_minor)} />
+        <Stat label="Paid with points" value={money(kpi.discount_minor)} note="Discounts at the till" />
         <Stat
           label="Points outstanding"
-          value={formatPoints(sum(members.data, (m) => m.points_balance))}
+          value={formatPoints(kpi.points_outstanding)}
           tone="points"
           note="Owed to customers"
         />

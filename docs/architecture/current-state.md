@@ -50,6 +50,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 
 - `web/lib/session.ts`: staff tenant resolution. `web/lib/member.ts`: customer context.
 - `web/lib/engine.ts`: rule descriptions and "next milestone" hints for display only; authoritative maths is in SQL.
+- `web/lib/members.ts`: `searchMembers` (SQL search and paging), `listMembers` and `fetchAll` (page through every row, for exports).
 - `web/lib/money.ts`: `toMinor`, `formatMoney` (Intl, locale `en`), `formatPoints`.
 - `web/lib/time.ts`: `zonedToUtc` for shop wall-clock input.
 - `web/lib/csv.ts`: CSV parse/serialise for import/export.
