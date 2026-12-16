@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { quoteOrder, recordOrder, type Quote, type RecordResult } from "./actions";
 import { formatMoney, formatPoints } from "@/lib/money";
+import { Minus, Plus } from "lucide-react";
 
 type Member = { id: string; label: string; points: number };
 
@@ -36,7 +37,10 @@ export default function TillForm({
   const [search, setSearch] = useState("");
   const [membership, setMembership] = useState(preselect || members[0]?.id || "");
   const [gross, setGross] = useState("");
-  const [redeem, setRedeem] = useState(0);
+  // Kept as text so staff can clear the box and type a number; empty means 0.
+  const [redeemText, setRedeemText] = useState("");
+  const redeem = Math.max(0, Math.floor(Number(redeemText) || 0));
+  const setRedeem = (n: number) => setRedeemText(n > 0 ? String(n) : "");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [{ date, time }, setWhen] = useState(localDate);
@@ -155,17 +159,42 @@ export default function TillForm({
           <label className="label" htmlFor="redeem">
             Points to redeem {shown && <>· rate {shown.redeem_rate} pts = {money(100)}</>}
           </label>
-          <div className="flex items-center gap-3">
-            <input
-              id="redeem"
-              name="redeem"
-              type="number"
-              min={0}
-              max={maxRedeem || undefined}
-              className="input w-32"
-              value={redeem}
-              onChange={(e) => setRedeem(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
-            />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-stretch">
+              <button
+                type="button"
+                className="btn-quiet rounded-r-none px-2.5"
+                aria-label="Fewer points"
+                disabled={redeem <= 0}
+                onClick={() => setRedeem(redeem - stepFor(redeem))}
+              >
+                <Minus aria-hidden size={16} />
+              </button>
+              <input
+                id="redeem"
+                name="redeem"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                placeholder="0"
+                aria-describedby="redeem-help"
+                className="input w-28 rounded-none border-x-0 text-center tabular-nums"
+                value={redeemText}
+                onChange={(e) => setRedeemText(e.target.value.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, ""))}
+                onFocus={(e) => e.target.select()}
+                onBlur={() => maxRedeem > 0 && redeem > maxRedeem && setRedeem(maxRedeem)}
+              />
+              <button
+                type="button"
+                className="btn-quiet rounded-l-none px-2.5"
+                aria-label="More points"
+                disabled={maxRedeem > 0 && redeem >= maxRedeem}
+                onClick={() => setRedeem(maxRedeem > 0 ? Math.min(maxRedeem, redeem + stepFor(redeem)) : redeem + stepFor(redeem))}
+              >
+                <Plus aria-hidden size={16} />
+              </button>
+            </div>
             <button type="button" className="btn-quiet" onClick={() => setRedeem(0)}>
               None
             </button>
@@ -173,7 +202,12 @@ export default function TillForm({
               Max ({formatPoints(maxRedeem)})
             </button>
           </div>
-          <p className="mt-1 text-xs text-stone-500">
+          {maxRedeem > 0 && redeem > maxRedeem && (
+            <p role="alert" className="mt-1 text-xs text-danger">
+              This bill can take at most {formatPoints(maxRedeem)} points.
+            </p>
+          )}
+          <p id="redeem-help" className="mt-1 text-xs text-subtle">
             Points spent here come off this bill as a discount. Leave it at 0 if the customer is saving points for a
             reward.
           </p>
@@ -231,6 +265,11 @@ export default function TillForm({
       </div>
     </div>
   );
+}
+
+// +/- buttons move in sensible jumps: 10 at a time, 100 once past 1,000.
+function stepFor(n: number) {
+  return n >= 1000 ? 100 : 10;
 }
 
 function Earned({ label, points }: { label: string; points: number }) {

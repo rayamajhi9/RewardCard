@@ -1,34 +1,93 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Components use these roles (bg-surface, text-muted,
+ * bg-accent...), never raw hex. Contrast for every pair is listed in
+ * replica/design/components.md; all pass WCAG AA.
+ */
+:root {
+  --color-bg: #fafaf9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f5f5f4;
+  --color-border: #e7e5e4;
+  --color-border-input: #8a847f; /* 3.7:1 on surface, meets 3:1 for controls */
+  --color-text: #1c1917;
+  --color-text-muted: #57534e; /* 7.6:1 */
+  --color-text-subtle: #78716c; /* 4.8:1 on surface, 4.6:1 on bg */
+  --color-accent: #047857; /* brand placeholder; replica-brand sets the real one */
+  --color-accent-hover: #065f46;
+  --color-accent-soft: #ecfdf5;
+  --color-on-accent: #ffffff;
+  --color-danger: #b91c1c;
+  --color-success: #047857;
+  --color-warning: #92400e;
+  --color-warning-soft: #fffbeb;
+
+  --radius-control: 0.5rem;
+  --radius-card: 0.75rem;
+  --shadow-card: 0 1px 2px rgb(28 25 23 / 0.06);
+  --shadow-dock: 0 -1px 0 rgb(28 25 23 / 0.06), 0 -4px 16px rgb(28 25 23 / 0.06);
+  --sidebar-width: 15rem;
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-surface-muted: var(--color-surface-muted);
+  --color-line: var(--color-border);
+  --color-line-input: var(--color-border-input);
+  --color-ink: var(--color-text);
+  --color-muted: var(--color-text-muted);
+  --color-subtle: var(--color-text-subtle);
+  --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-on-accent: var(--color-on-accent);
+  --color-danger: var(--color-danger);
+  --color-success: var(--color-success);
+  --color-warning: var(--color-warning);
+  --color-warning-soft: var(--color-warning-soft);
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-800 disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-quiet {
-    @apply inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:bg-stone-100 disabled:opacity-50;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-1.5 text-sm text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-50;
   }
   .input {
-    @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none;
+    @apply min-h-10 w-full rounded-[var(--radius-control)] border border-line-input bg-surface px-3 py-2 text-sm text-ink placeholder:text-subtle focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/30;
   }
   .label {
-    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-stone-500;
+    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-subtle;
   }
   .card {
-    @apply rounded-xl border border-stone-200 bg-white p-5 shadow-sm;
+    @apply rounded-[var(--radius-card)] border border-line bg-surface p-5 shadow-[var(--shadow-card)];
   }
   .table {
     @apply w-full text-left text-sm;
   }
   .table th {
-    @apply border-b border-stone-200 px-3 py-2 text-xs font-medium uppercase tracking-wide text-stone-500;
+    @apply border-b border-line px-3 py-2 text-xs font-medium uppercase tracking-wide text-subtle;
   }
   .table td {
-    @apply border-b border-stone-100 px-3 py-2 align-top;
+    @apply border-b border-surface-muted px-3 py-2 align-top;
   }
+  .page-title {
+    @apply text-2xl font-semibold tracking-tight text-ink;
+  }
+}
+
+/* hide the browser's own spin arrows on number fields; the stepper buttons replace them */
+input[type="number"].no-spin::-webkit-inner-spin-button,
+input[type="number"].no-spin::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"].no-spin {
+  -moz-appearance: textfield;
 }
 
 @media print {
