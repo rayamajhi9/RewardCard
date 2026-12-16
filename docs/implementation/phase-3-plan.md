@@ -1,5 +1,5 @@
 # Phase 3 plan: internationalisation
-Status: draft, waiting for the owner's approval (2026-12-16)
+Status: approved by the owner on 2026-12-16 (all proposed defaults)
 
 ## Goal and gate
 
