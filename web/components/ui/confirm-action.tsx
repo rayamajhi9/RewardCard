@@ -36,9 +36,12 @@ export function ActionButton({
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
     start(async () => {
       try {
-        await action(fd);
+        const r = await action(fd);
         setOpen(false);
-        toast(success);
+        // an action may return { error } instead of throwing, so the message survives production builds
+        const err = r && typeof r === "object" && "error" in r ? (r as { error?: unknown }).error : null;
+        if (typeof err === "string" && err) toast(err, "error");
+        else toast(success);
       } catch (e) {
         setOpen(false);
         const msg = e instanceof Error && e.message && !e.message.includes("Server Components") ? e.message : null;

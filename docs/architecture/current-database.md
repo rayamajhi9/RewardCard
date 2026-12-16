@@ -16,6 +16,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261216120000_staff_roles.sql` | Five roles (owner, admin, outlet_manager, cashier, staff; `manager` rows become `admin`), `can()` permission matrix, `staff_role()`, `staff_outlet()`, outlet-scoped sales/voids/bill reads, sales stamped with an outlet |
 | `20261216130000_merchant_profile.sql` | Merchant `status` (draft/active/suspended), country, legal name, contact, branding (`brand_color`, `logo_url`, `card_name`); owner/admin edit via `can('settings')`; `activate_merchant`; status checks in `commit_sale`, `join_merchant`, `enrol_member`, `check_in` |
 | `20261216140000_outlets.sql` | Outlet address, phone, email, time zone, currency (= shop's), status active/paused/closed (keeps `active` in step); outlet managers edit their own outlet; check-ins use the outlet's local day |
+| `20261216150000_staff_invites.sql` | `staff_invites` (email, role, outlet, 7-day expiry; read by `can(m,'staff')`, written only by functions); `invite_staff`, `revoke_invite`, `accept_invites` (run at sign-in; email match is case-insensitive), `list_staff`, `set_staff_role`, `remove_staff`. Owners manage anyone, admins anyone but owners, outlet managers cashiers and staff at their own outlet. A shop always keeps one owner |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables

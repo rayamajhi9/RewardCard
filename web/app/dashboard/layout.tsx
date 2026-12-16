@@ -4,7 +4,7 @@ import { can } from "@/lib/permissions";
 import DashboardNav from "./dashboard-nav";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
-  const { merchant, user, role } = await getStaffMerchant();
+  const { merchant, user, role, merchants } = await getStaffMerchant();
   return (
     <div className="min-h-screen lg:pl-[var(--sidebar-width)] print:pl-0">
       <DashboardNav
@@ -13,6 +13,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
         email={user.email ?? ""}
         hasMerchant={Boolean(merchant)}
         role={role}
+        merchants={merchants}
+        currentId={merchant?.id}
       />
       <main id="main" className="mx-auto max-w-7xl px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12 print:p-0">
         {merchant?.status === "draft" && (
