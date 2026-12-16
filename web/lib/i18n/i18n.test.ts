@@ -16,6 +16,21 @@ describe("translator", () => {
   });
 });
 
+describe("Nepali", () => {
+  const t = translator("ne");
+  it("translates with the same placeholders", () => {
+    expect(t("card.joinTitle", { shop: "Himal Cafe" })).toBe("Himal Cafe रिवार्डमा सदस्य बन्नुहोस्");
+  });
+  it("is picked from the browser or the shop default", () => {
+    expect(fromAcceptLanguage("ne-NP,ne;q=0.9,en;q=0.8")).toBe("ne");
+    expect(pickLanguage({ acceptLanguage: "fr", shopDefault: "ne" })).toBe("ne");
+    expect(pickLanguage({ customer: "en", acceptLanguage: "ne", shopDefault: "ne" })).toBe("en");
+  });
+  it("keeps Latin digits", () => {
+    expect(t("tabs.top")).toBe("शीर्ष 10");
+  });
+});
+
 describe("pickLanguage", () => {
   it("prefers the customer's saved choice", () => {
     expect(pickLanguage({ customer: "en", cookie: "xx", acceptLanguage: "fr", shopDefault: "ne" })).toBe("en");

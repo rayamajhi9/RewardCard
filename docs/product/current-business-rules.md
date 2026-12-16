@@ -82,7 +82,8 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 
 - Customer pages (`/m/<slug>/*`) and sign-in are translated through `web/lib/i18n` (`en.ts` holds every string; other languages must have the same keys and placeholders, checked by Vitest). Staff pages stay English, and so do messages raised in SQL and text the shop writes (offers, inbox, reward names).
 - The language is the customer's saved choice (`customers.preferred_language`, or the `rc-lang` cookie), then the browser's Accept-Language, then the shop's `default_language`, then English.
-- Dates keep Latin digits in every language. The language switch on the card's Settings tab appears once a second language is complete.
+- Languages: English and Nepali (`web/lib/i18n/ne.ts`, drafted by Claude; the owner reviews the wording). Dates and numbers keep Latin digits in every language.
+- Customers pick their language on the card's Settings tab. Owners and admins set the shop default under Settings, Card branding ("Customer page language").
 
 ## Customers and identity
 
