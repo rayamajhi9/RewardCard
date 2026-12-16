@@ -51,7 +51,7 @@ describe("log providers", () => {
     const lines: string[] = [];
     const r = await logEmailProvider((l) => lines.push(l)).send({ to: "a@x.test", subject: "Code", text: "secret 123456" });
     expect(r.sent).toBe(false);
-    expect(lines.join()).toContain("a@x.test");
+    expect(lines.join()).toContain("a***@x.test");
     expect(lines.join()).not.toContain("123456");
   });
   it("SMS logs only the last digits", async () => {
