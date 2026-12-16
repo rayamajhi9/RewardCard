@@ -73,6 +73,12 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 - At the till, owners and admins can date a bill any time in the past. Other staff can date it at most 1 day back, and never in the future.
 - `record_order` (CSV import) is for owners and admins only, and refuses a suspended shop.
 
+## Phone numbers (migration 20261216180000)
+
+- Phones are stored in international (E.164) form, like `+9779841234567`. Staff can type a Nepali mobile without the country code (`984…`, `0977…`, `977 98…`); a shop in another country needs the `+` code. The app checks numbers with libphonenumber-js (`web/lib/phone.ts`); the database checks again in `normalise_phone`.
+- The migration rewrote only unambiguous Nepali mobiles (97/98 plus 8 digits). It kept the original in `customers.phone_raw` and skipped a number when the result would match another customer.
+- Anything left over (landlines, numbers without a code, collisions) shows under "Phone numbers to fix" on the Data page. Owners and admins can fix a number there unless the customer belongs to more than one shop or has their own sign-in.
+
 ## Customers and identity
 
 - A customer is one global person (`customers`) with one membership per merchant; balances never merge across merchants.

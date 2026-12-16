@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { normaliseContact } from "@/lib/phone";
 import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { parseCsv } from "@/lib/csv";
@@ -67,6 +68,12 @@ export async function importOrders(_: ImportResult | null, form: FormData): Prom
       errors.push(`Line ${row.line}: contact is empty`);
       continue;
     }
+    const read = normaliseContact(row.contact, merchant.country);
+    if ("error" in read) {
+      errors.push(`Line ${row.line}: ${read.error}`);
+      continue;
+    }
+    row.contact = read.contact;
     let membership = members.get(row.contact.toLowerCase());
     if (!membership) {
       const { data, error } = await supabase.rpc("enrol_member", {
@@ -102,4 +109,24 @@ export async function importOrders(_: ImportResult | null, form: FormData): Prom
   }
   revalidatePath("/dashboard", "layout");
   return { imported, skipped, errors };
+}
+
+export type FixPhoneResult = { ok: string } | { error: string } | null;
+
+// Rewrites one member's phone into international form (owners and admins).
+// The database refuses customers shared with other shops or with their own login.
+export async function fixPhone(_: FixPhoneResult, form: FormData): Promise<FixPhoneResult> {
+  const { supabase, merchant, role } = await requireStaffMerchant();
+  if (!can(role, "data")) return { error: "Only owners and admins can change phone numbers." };
+  const customer = String(form.get("customer") ?? "");
+  const phone = String(form.get("phone") ?? "").trim();
+  if (!customer || !phone) return { error: "Enter the phone number." };
+  const { data, error } = await supabase.rpc("set_member_phone", {
+    p_merchant: merchant.id,
+    p_customer: customer,
+    p_phone: phone,
+  });
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/data");
+  return { ok: `Saved as ${data}.` };
 }
