@@ -2,8 +2,9 @@
 --
 -- history_since(m): the earliest moment the shop's plan lets staff browse or
 --   export (start of the local day 30 days ago on Free), or null for full history.
--- merchant_kpis: its daily chart is capped at 30 days on Free.
--- The orders page and order/ledger exports filter with history_since in the app.
+-- merchant_kpis: on Free, the order totals and the daily chart cover the last 30 days.
+-- The orders page and orders CSV export filter with history_since in the app.
+-- The full Data backup is never limited.
 -- Customers' own card history and the customers export (balances) are not limited.
 --
 -- Rollback:
@@ -25,22 +26,27 @@ grant execute on function history_since(uuid) to authenticated;
 
 create or replace function merchant_kpis(p_merchant uuid, p_days int default 14)
 returns jsonb language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare m merchants; days int := least(greatest(coalesce(p_days, 14), 1), 92); today date; r jsonb;
+declare m merchants; since timestamptz; days int := least(greatest(coalesce(p_days, 14), 1), 92); today date; r jsonb;
 begin
   if not can(p_merchant, 'reports') then raise exception 'You can''t see this shop''s reports.'; end if;
   select * into m from merchants where id = p_merchant;
   today := (now() at time zone m.timezone)::date;
   -- Free shows the last 30 days only
-  if history_since(p_merchant) is not null then days := least(days, 30); end if;
+  since := history_since(p_merchant);
+  if since is not null then days := least(days, 30); end if;
   select jsonb_build_object(
     'customers',          (select count(*) from memberships where merchant_id = p_merchant),
     'new_customers',      (select count(*) from memberships where merchant_id = p_merchant
                              and created_at >= now() - make_interval(days => days)),
     'points_outstanding', (select coalesce(sum(points_balance), 0) from memberships where merchant_id = p_merchant),
-    'orders',             (select count(*) from orders where merchant_id = p_merchant and voided_at is null),
-    'voided',             (select count(*) from orders where merchant_id = p_merchant and voided_at is not null),
-    'net_minor',          (select coalesce(sum(net_minor), 0) from orders where merchant_id = p_merchant and voided_at is null),
-    'discount_minor',     (select coalesce(sum(discount_minor), 0) from orders where merchant_id = p_merchant and voided_at is null),
+    'orders',             (select count(*) from orders where merchant_id = p_merchant and voided_at is null
+                             and ordered_at >= coalesce(since, '-infinity'::timestamptz)),
+    'voided',             (select count(*) from orders where merchant_id = p_merchant and voided_at is not null
+                             and ordered_at >= coalesce(since, '-infinity'::timestamptz)),
+    'net_minor',          (select coalesce(sum(net_minor), 0) from orders where merchant_id = p_merchant and voided_at is null
+                             and ordered_at >= coalesce(since, '-infinity'::timestamptz)),
+    'discount_minor',     (select coalesce(sum(discount_minor), 0) from orders where merchant_id = p_merchant and voided_at is null
+                             and ordered_at >= coalesce(since, '-infinity'::timestamptz)),
     'daily', (select coalesce(jsonb_agg(jsonb_build_object('day', d.day, 'net_minor', coalesce(s.net, 0)) order by d.day), '[]')
                 from generate_series(today - (days - 1), today, interval '1 day') as d0(ts)
                 cross join lateral (select d0.ts::date as day) d

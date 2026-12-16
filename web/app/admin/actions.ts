@@ -67,19 +67,26 @@ export async function recordPayment(_: AdminResult, form: FormData): Promise<Adm
 
 export async function refundPayment(_: AdminResult, form: FormData): Promise<AdminResult> {
   const { supabase } = await requireAdmin();
+  const id = text(form, "id", 64);
+  const paymentId = text(form, "payment", 64);
+  // the currency comes from the stored payment, never from the form
+  const { data: billing, error: readError } = await supabase.rpc("admin_billing", { p_merchant: id });
+  if (readError) return { error: readError.message };
+  const payment = ((billing as { payments?: { id: string; currency: string }[] } | null)?.payments ?? []).find((p) => p.id === paymentId);
+  if (!payment) return { error: "That payment wasn't found for this shop." };
   let amount: number;
   try {
-    amount = toMinor(text(form, "amount", 20), text(form, "currency", 3));
+    amount = toMinor(text(form, "amount", 20), payment.currency);
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Enter a valid amount." };
   }
   const { error } = await supabase.rpc("admin_refund_payment", {
-    p_payment: text(form, "payment", 64),
+    p_payment: paymentId,
     p_amount_minor: amount,
     p_reference: text(form, "reference", 120),
     p_reason: text(form, "reason", 500),
   });
-  return done(`/admin/shops/${text(form, "id", 64)}`, "Refund recorded.", error);
+  return done(`/admin/shops/${id}`, "Refund recorded.", error);
 }
 
 export async function givePlan(_: AdminResult, form: FormData): Promise<AdminResult> {
@@ -121,12 +128,14 @@ export async function savePromotion(_: AdminResult, form: FormData): Promise<Adm
   const currency = text(form, "currency", 3).toUpperCase();
   let value: number;
   try {
-    value = kind === "amount" ? toMinor(text(form, "value", 20), currency) : Math.floor(Number(text(form, "value", 5)));
+    value = kind === "amount" ? toMinor(text(form, "value", 20), currency) : Number(text(form, "value", 5));
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Enter a valid discount." };
   }
+  if (!Number.isInteger(value) || value <= 0) return { error: "Enter the discount as a whole number above 0." };
   const until = text(form, "valid_until", 10);
   const maxUses = text(form, "max_uses", 6);
+  if (maxUses && !/^[1-9]\d*$/.test(maxUses)) return { error: "Enter the number of uses as a whole number, or leave it empty for no limit." };
   const { error } = await supabase.rpc("admin_save_promotion", {
     p_code: text(form, "code", 30),
     p_kind: kind,
@@ -134,7 +143,7 @@ export async function savePromotion(_: AdminResult, form: FormData): Promise<Adm
     p_currency: kind === "amount" ? currency : null,
     p_periods: Math.max(1, Math.floor(Number(text(form, "periods", 2)) || 1)),
     p_valid_until: /^\d{4}-\d{2}-\d{2}$/.test(until) ? until : null,
-    p_max_uses: maxUses ? Math.floor(Number(maxUses)) : null,
+    p_max_uses: maxUses ? Number(maxUses) : null,
     p_active: form.get("active") === "on",
     p_reason: text(form, "reason", 500),
   });

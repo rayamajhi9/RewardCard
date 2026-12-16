@@ -44,7 +44,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/dashboard
   if (from) query = query.gte("ordered_at", new Date(`${from}T00:00:00`).toISOString());
   if (to) query = query.lt("ordered_at", new Date(new Date(`${to}T00:00:00`).getTime() + 86400000).toISOString());
   // on Free, the last 30 days only (history_since is null on paid plans)
-  const { data: since } = await supabase.rpc("history_since", { p_merchant: merchant.id });
+  const { data: since, error: sinceError } = await supabase.rpc("history_since", { p_merchant: merchant.id });
+  if (sinceError) throw sinceError;
   if (since) query = query.gte("ordered_at", since as string);
 
   const [{ data: orders, error }, members] = await Promise.all([query, listMembers(supabase, merchant.id)]);

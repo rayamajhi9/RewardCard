@@ -50,7 +50,8 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
 
   if (kind === "orders") {
     // on Free, the order export covers the last 30 days; the full backup ("all") is never limited
-    const { data: since } = await supabase.rpc("history_since", { p_merchant: merchant.id });
+    const { data: since, error: sinceError } = await supabase.rpc("history_since", { p_merchant: merchant.id });
+    if (sinceError) return new Response(sinceError.message, { status: 500 });
     if (since) { const cut = new Date(since as string).getTime(); orders = orders.filter((o) => new Date(o.ordered_at).getTime() >= cut); }
     return file(
       toCsv(

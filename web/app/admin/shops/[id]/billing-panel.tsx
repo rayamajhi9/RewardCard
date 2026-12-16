@@ -155,7 +155,6 @@ export function BillingPanel({ id, b, tz, isOwner }: { id: string; b: AdminBilli
                               >
                                 <input type="hidden" name="id" value={id} />
                                 <input type="hidden" name="payment" value={p.id} />
-                                <input type="hidden" name="currency" value={p.currency} />
                                 <div>
                                   <label className="label" htmlFor={`r-amt-${p.id}`}>Amount ({p.currency})</label>
                                   <input id={`r-amt-${p.id}`} name="amount" inputMode="decimal" required defaultValue={minorToInput(left, p.currency)} className="input" />
