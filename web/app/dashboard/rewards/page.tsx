@@ -8,7 +8,7 @@ export default async function RewardsPage() {
   const { supabase, merchant } = await requireStaffMerchant();
   const { data, error } = await supabase
     .from("rewards")
-    .select("id, name, description, kind, value, points_cost, stock, active")
+    .select("id, name, description, kind, value, points_cost, stock, min_bill_minor, active")
     .eq("merchant_id", merchant.id)
     .order("points_cost");
   if (error) throw error;
