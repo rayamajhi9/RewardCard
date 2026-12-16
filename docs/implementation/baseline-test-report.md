@@ -33,7 +33,7 @@ Confirmed by running SQL as the given role against the local database (throwaway
 | F7 | Low | **Voucher expiry is never applied.** `expires_at` is honoured if set, but nothing sets it, nothing marks vouchers `expired`, and no points are returned. | By inspection | Business decision on expiry policy |
 | F8 | Low | **Import and till round redemptions differently** (`record_order` rounds any points; `commit_sale` uses whole units). | By inspection | Move import to `commit_sale`, or document as intended |
 | F9 | Low | One staff login = one merchant (first `staff` row). A person who works for two merchants only sees the first. | By inspection: `getStaffMerchant` `.limit(1)` | Merchant switcher in Phase 2 |
-| F10 | Info | Sales record no outlet (`p_outlet = null`), so outlet reporting and outlet-scope balances can't work yet. | By inspection | Phase 2 outlets |
+| F10 | Info, **fixed** (Phase 2 tasks 3 and 5: sales record the till's outlet) | Sales record no outlet (`p_outlet = null`), so outlet reporting and outlet-scope balances can't work yet. | By inspection | Phase 2 outlets |
 
 No failing automated tests. The gaps above are behaviours the tests don't cover.
 

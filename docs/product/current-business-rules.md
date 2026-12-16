@@ -68,6 +68,25 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 - Staff can enrol by email or phone. When that person later signs in with the same email, `claim_customer` links the row. Phone numbers are not verified and are not linked to sign-in.
 - Staff of a shop cannot join that shop's programme with the same account.
 
+## Shop status (migration 20261216130000)
+
+- **Draft** (new shops): staff can set up and ring test sales; the customer page says "coming soon" and customers can't join. Owners and admins open the shop in Settings.
+- **Active**: normal. Shops that existed before this change are active.
+- **Suspended** (platform action, Phase 4): no sales, joins, enrolments or check-ins; members can still see their points.
+- Currency can't be changed after setup. Branding colours must give 4.5:1 contrast with white text.
+
+## Staff roles (Phase 2, migration 20261216120000)
+
+| Role | Can do |
+|---|---|
+| owner | Everything; only owners add or remove owners |
+| admin | Everything except managing owners (former "manager") |
+| outlet_manager | Sell, void and cancel vouchers at their outlet; see their outlet's bills |
+| cashier | Sell and use vouchers at their outlet; see their outlet's bills |
+| staff | Look up and enrol customers only |
+
+A person tied to an outlet (`staff.outlet_id`) acts only there; owners and admins are never outlet-limited. A sale records an outlet: the one chosen, else the cashier's own, else the shop's only active outlet; a shop with several outlets must choose.
+
 ## Visibility
 
 - Leaderboard: points **earned** (not balance) in the calendar month in the merchant's time zone; first name + last initial; members can opt out and still see their own rank.

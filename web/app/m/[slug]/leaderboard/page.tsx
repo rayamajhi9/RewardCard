@@ -17,7 +17,7 @@ export default async function Leaderboard({ params }: PageProps<"/m/[slug]/leade
     new Date(),
   );
   return (
-    <MemberShell name={merchant.name} slug={slug} active="/leaderboard" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/leaderboard" unread={unread}>
       <div>
         <h1 className="text-lg font-semibold">Top members, {month}</h1>
         <p className="text-sm text-muted">Points earned from bills and check-ins this month.</p>

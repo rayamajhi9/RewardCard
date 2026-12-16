@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
 export type Merchant = {
@@ -9,6 +10,7 @@ export type Merchant = {
   name: string;
   currency: string;
   timezone: string;
+  status: "draft" | "active" | "suspended";
 };
 
 export type SessionUser = { id: string; email: string | null };
@@ -32,19 +34,38 @@ export async function requireUser(next = "/dashboard") {
   return { supabase, user };
 }
 
-// The merchant this staff member works for, or null if they haven't set one up.
-export const getStaffMerchant = cache(async () => {
-  const { supabase, user } = await requireUser();
+export const MERCHANT_COOKIE = "rc-merchant";
+
+type StaffRow = { role: string; outlet_id: string | null; merchant: Merchant | null };
+
+async function staffRows(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase
     .from("staff")
-    .select("role, merchant:merchants(id, slug, name, currency, timezone)")
-    .eq("user_id", user.id)
-    .order("created_at")
-    .limit(1)
-    .maybeSingle();
+    .select("role, outlet_id, merchant:merchants(id, slug, name, currency, timezone, status)")
+    .eq("user_id", userId)
+    .order("created_at");
   if (error) throw error;
-  const merchant = (data?.merchant ?? null) as unknown as Merchant | null;
-  return { supabase, user, role: (data?.role ?? null) as string | null, merchant };
+  return ((data ?? []) as unknown as StaffRow[]).filter((r) => r.merchant);
+}
+
+// The merchant this staff member is working in, or null if they haven't set one up.
+// Someone can work at several shops: the rc-merchant cookie picks one, else the first.
+export const getStaffMerchant = cache(async () => {
+  const { supabase, user } = await requireUser();
+  let rows = await staffRows(supabase, user.id);
+  if (rows.length === 0) {
+    // invited while already signed in: take up any open invites for this email
+    const { data: accepted } = await supabase.rpc("accept_invites");
+    if (accepted) rows = await staffRows(supabase, user.id);
+  }
+  const chosen = (await cookies()).get(MERCHANT_COOKIE)?.value;
+  const row = rows.find((r) => r.merchant!.id === chosen) ?? rows[0] ?? null;
+  const merchant = row?.merchant ?? null;
+  const role = row?.role ?? null;
+  // the outlet this person is tied to; owners and admins never are
+  const outletId = role === "owner" || role === "admin" ? null : (row?.outlet_id ?? null);
+  const merchants = rows.map((r) => ({ id: r.merchant!.id, name: r.merchant!.name, role: r.role }));
+  return { supabase, user, role, outletId, merchant, merchants };
 });
 
 export async function requireStaffMerchant() {

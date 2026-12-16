@@ -11,16 +11,22 @@ const TABS: readonly (readonly [string, string, LucideIcon])[] = [
 
 type TabPath = "" | "/rewards" | "/inbox" | "/leaderboard" | "/settings";
 
-function Header({ name }: { name: string }) {
+function Header({ name, logo }: { name: string; logo?: string | null }) {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-surface">
       <div className="mx-auto flex max-w-md items-center gap-2.5 px-5 py-3">
-        <span
-          aria-hidden
-          className="grid size-8 place-items-center rounded-[var(--radius-control)] bg-accent text-sm font-semibold text-on-accent"
-        >
-          {name.slice(0, 1).toUpperCase()}
-        </span>
+        {logo ? (
+          // a link the shop pasted in Settings; any https host, so a plain img
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={logo} alt="" className="size-8 rounded-[var(--radius-control)] object-contain" />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-8 place-items-center rounded-[var(--radius-control)] bg-accent text-sm font-semibold text-on-accent"
+          >
+            {name.slice(0, 1).toUpperCase()}
+          </span>
+        )}
         <p className="truncate font-semibold">{name}</p>
         <span className="ml-auto text-xs text-subtle">Rewards</span>
       </div>
@@ -28,10 +34,10 @@ function Header({ name }: { name: string }) {
   );
 }
 
-export function Shell({ name, children }: { name: string; children: React.ReactNode }) {
+export function Shell({ name, logo, children }: { name: string; logo?: string | null; children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
-      <Header name={name} />
+      <Header name={name} logo={logo} />
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 py-6 text-[15px]">{children}</main>
     </div>
   );
@@ -40,12 +46,14 @@ export function Shell({ name, children }: { name: string; children: React.ReactN
 // App-style bottom tab bar for signed-in members. `unread` puts a count on Inbox.
 export function MemberShell({
   name,
+  logo,
   slug,
   active,
   unread,
   children,
 }: {
   name: string;
+  logo?: string | null;
   slug: string;
   active: TabPath;
   unread: number;
@@ -53,7 +61,7 @@ export function MemberShell({
 }) {
   return (
     <div className="min-h-screen">
-      <Header name={name} />
+      <Header name={name} logo={logo} />
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5 pb-28 text-[15px]">
         {children}
         <form action="/auth/signout" method="post" className="text-center">

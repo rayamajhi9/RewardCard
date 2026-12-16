@@ -13,15 +13,19 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261215150000_engagement.sql` | Vouchers (`use_voucher`, `cancel_voucher`), inbox triggers, `mark_inbox_read`, `set_member_prefs`, `leaderboard()` function (replaces the leaky `leaderboard_monthly` view) |
 | `20261216090000_till_sale.sql` | `quote_sale`, `commit_sale`, `void_sale`, `till_find_voucher`; reward min bill, merchant `max_redeem_pct`, `reward_value_loss`, voucher `expires_at`, order discount split and `voided_at` |
 | `20261216110000_member_search_kpis.sql` | `search_members` (name/email/phone search, sort, paging in SQL), `merchant_kpis` (Overview totals and daily sales, voided bills excluded) |
+| `20261216120000_staff_roles.sql` | Five roles (owner, admin, outlet_manager, cashier, staff; `manager` rows become `admin`), `can()` permission matrix, `staff_role()`, `staff_outlet()`, outlet-scoped sales/voids/bill reads, sales stamped with an outlet |
+| `20261216130000_merchant_profile.sql` | Merchant `status` (draft/active/suspended), country, legal name, contact, branding (`brand_color`, `logo_url`, `card_name`); owner/admin edit via `can('settings')`; `activate_merchant`; status checks in `commit_sale`, `join_merchant`, `enrol_member`, `check_in` |
+| `20261216140000_outlets.sql` | Outlet address, phone, email, time zone, currency (= shop's), status active/paused/closed (keeps `active` in step); outlet managers edit their own outlet; check-ins use the outlet's local day |
+| `20261216150000_staff_invites.sql` | `staff_invites` (email, role, outlet, 7-day expiry; read by `can(m,'staff')`, written only by functions); `invite_staff`, `revoke_invite`, `accept_invites` (run at sign-in; email match is case-insensitive), `list_staff`, `set_staff_role`, `remove_staff`. Owners manage anyone, admins anyone but owners, outlet managers cashiers and staff at their own outlet. A shop always keeps one owner |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables
 
 | Table | Key columns | Notes |
 |---|---|---|
-| `merchants` | `slug` (unique, citext), `currency` char(3) default NPR, `timezone` default Asia/Kathmandu, `plan` (free/growth/plus), `balance_scope` (merchant/outlet), `max_redeem_pct`, `reward_value_loss` (warn/block) | The tenant |
-| `outlets` | `merchant_id`, `name`, `checkin_code` (unique), `active` | One "Main" outlet created per merchant |
-| `staff` | `merchant_id`, `user_id`, `outlet_id` (null = all), `role` owner/manager/cashier | unique (merchant, user) |
+| `merchants` | `slug` (unique, citext), `status` draft/active/suspended, `country` ISO alpha-2, `legal_name`, `contact_email`, `contact_phone`, `brand_color`, `logo_url`, `card_name`, `currency` char(3) default NPR (fixed after setup), `timezone` default Asia/Kathmandu, `plan` (free/growth/plus), `balance_scope` (merchant/outlet), `max_redeem_pct`, `reward_value_loss` (warn/block) | The tenant |
+| `outlets` | `merchant_id`, `name`, `status` active/paused/closed (`active` mirrors it), `address` jsonb (line1, line2, city, region, postcode), `phone`, `email`, `timezone` (null = shop's), `currency` (must equal shop's), `checkin_code` (unique) | One "Main" outlet created per merchant |
+| `staff` | `merchant_id`, `user_id`, `outlet_id` (null = all; ignored for owner/admin), `role` owner/admin/outlet_manager/cashier/staff | unique (merchant, user); outlet must be the same shop's |
 | `customers` | `user_id` (unique), `email` (unique citext), `phone` (unique), `name`, `birthdate` | **Global** person, shared across merchants |
 | `tiers` | rank, thresholds, `points_per_currency_unit`, `earn_multiplier_pct` | Unused by code |
 | `memberships` | `merchant_id`, `customer_id`, `points_balance` (>= 0, cache of ledger), `lifetime_spend_minor`, `visit_count`, `marketing_opt_in`, `show_on_leaderboard` | unique (merchant, customer) |
@@ -51,7 +55,8 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 
 | Function | Caller check | Purpose |
 |---|---|---|
-| `create_merchant(name, slug, currency)` | signed in | Merchant + Main outlet + owner staff row + 13 default rules |
+| `create_merchant(name, slug, currency)` | signed in | Merchant (status draft) + Main outlet + owner staff row + 13 default rules |
+| `activate_merchant(merchant)` | owner/admin | Draft → active |
 | `claim_customer()` | signed in | Link or create the caller's `customers` row by auth email |
 | `join_merchant(slug, name)` | signed in, not staff there | Customer joins; welcome bonus |
 | `enrol_member(merchant, name, contact)` | staff | Walk-in by email or phone |
@@ -70,23 +75,26 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `leaderboard(slug, month)` | member or staff of that shop | Top 10 + caller's own row |
 | `sale_rate`, `sale_earn`, `sale_points`, `sale_calc` | revoked from clients | Helpers for `quote_sale` |
 | `is_staff(m, roles)`, `my_customer_id()` | helpers used by RLS | |
+| `can(m, permission, outlet)` | helper | The permission matrix (settings, outlets, programme, data, staff, sell, void, vouchers_cancel, reports, members). Mirrored for display in `web/lib/permissions.ts` |
+| `staff_role(m)`, `staff_outlet(m)` | helpers | The caller's role and outlet at a shop |
 
 ## RLS policies
 
 | Table | Read | Write |
 |---|---|---|
-| merchants | everyone (`true`) | update: owner, except `plan` (`merchants_guard` trigger) |
-| outlets | staff | insert/update/delete: owner/manager |
+| merchants | everyone (`true`) | update: `can('settings')` (owner/admin); `merchants_guard` blocks `plan`, `status` and `currency` changes by signed-in users |
+| outlets | staff | insert/update/delete: `can('outlets')` (owner/admin); update own outlet: outlet_manager |
 | staff | staff of the merchant | owner |
 | customers | self; staff of a merchant the customer belongs to | none (functions only) |
-| tiers | everyone | owner/manager |
+| tiers | everyone | `can('programme')` |
 | memberships | the member; staff | none |
-| earning_rules | everyone | insert/update/delete: owner/manager |
-| rewards | active ones to everyone; all to staff | owner/manager |
-| orders, checkins, redemptions, points_ledger | staff; the member's own | none (functions only) |
+| earning_rules | everyone | insert/update/delete: `can('programme')` |
+| rewards | active ones to everyone; all to staff | `can('programme')` |
+| orders | `can('reports', outlet_id)`: owner/admin all, outlet roles their outlet + bills with no outlet, plain staff none; the member's own | none (functions only) |
+| checkins, redemptions, points_ledger | staff; the member's own | none (functions only) |
 | outlet_balances | the member; staff | none |
-| offers | everyone | owner/manager |
-| campaigns | owner/manager | owner/manager |
+| offers | everyone | `can('programme')` |
+| campaigns | `can('programme')` | `can('programme')` |
 | messages | staff | none |
 | notifications | the member; staff | member may update `read_at` only (column grant) |
 

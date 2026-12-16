@@ -15,6 +15,7 @@ grant all on ids to authenticated;
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
 insert into ids(merchant) select create_merchant('Voucher Cafe', 'voucher-cafe', 'NPR');
+select activate_merchant(merchant) from ids;
 update ids set member = enrol_member(merchant, 'Elena Vance', 'elena@example.test');
 insert into rewards(merchant_id, name, kind, points_cost, stock) select merchant, 'Free coffee', 'item', 100, 1 from ids;
 insert into rewards(merchant_id, name, kind, value, points_cost) select merchant, '5% off', 'percent_off', 5, 20 from ids;

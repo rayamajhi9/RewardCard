@@ -18,7 +18,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 
 1. `web/proxy.ts` (Next 16's middleware) refreshes the Supabase session cookie on every request.
 2. Server components and server actions build a user-scoped client (`web/lib/supabase/server.ts`).
-3. Staff pages call `requireStaffMerchant()` (`web/lib/session.ts`): it reads the user's **first** `staff` row (ordered by `created_at`) and redirects to `/dashboard/setup` if there is none. So today one login works for one merchant.
+3. Staff pages call `requireStaffMerchant()` (`web/lib/session.ts`): it reads the user's `staff` rows, picks the shop named by the `rc-merchant` cookie (else the oldest), and redirects to `/dashboard/setup` (which forwards to the onboarding wizard) if there is none.
 4. Customer pages call `getMemberContext(slug)` (`web/lib/member.ts`): merchant by slug, the user's `customers` row, their membership, and whether they are staff there.
 5. Anything that moves points, money, vouchers or stock calls a SQL function (`rpc`). Configuration (rules, rewards, offers) is written with plain table inserts/updates guarded by RLS.
 6. The Till's live preview calls `quote_sale` straight from the browser client for speed; the commit goes through the `commitSale` server action, which calls `commit_sale` with the quote's hash.
@@ -31,12 +31,16 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/login` | public | Email + 6-digit code sign-in (`signInWithOtp`, `verifyOtp`) |
 | `/auth/signout` | signed in | Sign out |
 | `/dashboard` | staff | Overview KPIs |
-| `/dashboard/setup` | signed in, no merchant | Create a business (`create_merchant`) |
+| `/dashboard/setup` | signed in | Redirects to `/dashboard/onboarding` (kept for old links) |
+| `/dashboard/onboarding` | signed in, no merchant (step 1); owner/admin after | 7-step setup wizard: shop (name, link, country, time zone, currency), business details, outlets, programme limits, staff invites, customer card, review and open. Steps reuse the Settings, Outlets and Staff forms; `?step=N` picks the step |
 | `/dashboard/till` | staff | Record a sale: customer search, voucher code lookup, reward + points panel, commit, void (owner/manager) |
 | `/dashboard/customers`, `/[id]` | staff | Directory, enrol walk-in, member detail, printable statement, "Claim for customer" |
 | `/dashboard/orders` | staff | Order ledger with filters, voided flag |
 | `/dashboard/rules` | staff (writes: owner/manager via RLS) | Three bracket ladders + welcome bonus |
 | `/dashboard/rewards` | owner/manager | Reward catalogue |
+| `/dashboard/outlets` | owner/admin (outlet manager: own outlet) | Outlet details and status |
+| `/dashboard/staff` | owner, admin, outlet manager | Staff list, invites by email, role changes, removal. No invite email is sent yet: the person signs in with the invited email and joins |
+| `/dashboard/settings` | owner/admin | Business details, card branding, programme limits, open a draft shop |
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
 | `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |
@@ -63,7 +67,8 @@ The schema is multi-merchant (every row has `merchant_id`, RLS is per merchant),
 
 - One merchant per staff login (first `staff` row wins). No merchant switcher.
 - No staff invitations; `staff` rows can only be created by an owner with direct table access. No UI.
-- Outlets exist (one "Main" outlet created per merchant) but no UI; the till always passes `p_outlet = null`, so `orders.outlet_id` and ledger `outlet_id` are null for sales. `balance_scope = 'outlet'` is untested in the app.
+- (Fixed in Phase 2 task 5) Outlets have a UI and the till records the outlet. `balance_scope = 'outlet'` is still untested in the app.
+- Someone who works at several shops picks one from the account menu ("Switch shop"); the choice is an httpOnly `rc-merchant` cookie, and the server only accepts a shop the person is staff at. Without it the dashboard opens their oldest shop.
 - `tiers` table is unused; tiers are effectively the bracket ladders.
 - `merchants.plan` exists but nothing enforces it; owners can change it themselves.
 - `campaigns` and `messages` tables exist with no code.

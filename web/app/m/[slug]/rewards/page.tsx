@@ -50,7 +50,7 @@ export default async function MemberRewards({ params }: PageProps<"/m/[slug]/rew
   const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: merchant.timezone });
 
   return (
-    <MemberShell name={merchant.name} slug={slug} active="/rewards" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/rewards" unread={unread}>
       <div className="flex items-baseline justify-between">
         <h1 className="text-lg font-semibold">Rewards</h1>
         <p className="flex items-baseline gap-1.5 text-sm text-muted">
