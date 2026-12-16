@@ -11,6 +11,7 @@ export type Merchant = {
   currency: string;
   timezone: string;
   status: "draft" | "active" | "suspended";
+  country: string;
 };
 
 export type SessionUser = { id: string; email: string | null };
@@ -41,7 +42,7 @@ type StaffRow = { role: string; outlet_id: string | null; merchant: Merchant | n
 async function staffRows(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data, error } = await supabase
     .from("staff")
-    .select("role, outlet_id, merchant:merchants(id, slug, name, currency, timezone, status)")
+    .select("role, outlet_id, merchant:merchants(id, slug, name, currency, timezone, status, country)")
     .eq("user_id", userId)
     .order("created_at");
   if (error) throw error;

@@ -3,6 +3,17 @@ import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/page-header";
 import ImportForm from "./import-form";
+import PhoneFixForm from "./phone-fix-form";
+import { formatPhone } from "@/lib/phone";
+
+type PhoneRow = {
+  membership_id: string;
+  customer_id: string;
+  name: string | null;
+  phone: string;
+  suggestion: string | null;
+  editable: boolean;
+};
 
 export const metadata = { title: "Import and export" };
 
@@ -15,8 +26,11 @@ const EXPORTS = [
 ];
 
 export default async function DataPage() {
-  const { role } = await requireStaffMerchant();
+  const { supabase, merchant, role } = await requireStaffMerchant();
   const canImport = can(role, "data");
+  const phones: PhoneRow[] = canImport
+    ? ((await supabase.rpc("phone_review", { p_merchant: merchant.id })).data ?? [])
+    : [];
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -46,6 +60,51 @@ export default async function DataPage() {
           ))}
         </ul>
       </section>
+      )}
+      {phones.length > 0 && (
+        <section className="panel" aria-labelledby="phones-h">
+          <div className="panel-head">
+            <h2 id="phones-h" className="panel-title">
+              Phone numbers to fix
+            </h2>
+          </div>
+          <div className="panel-pad flex flex-col gap-3">
+            <p className="max-w-2xl text-sm text-muted">
+              These numbers are not in international form, so customers can&apos;t sign in with them and SMS can&apos;t reach
+              them. Check each one and save it with its country code.
+            </p>
+            <div className="overflow-x-auto">
+              <table className="table table-stack">
+                <thead>
+                  <tr>
+                    <th scope="col">Customer</th>
+                    <th scope="col">Saved as</th>
+                    <th scope="col">Fix</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {phones.map((p) => (
+                    <tr key={p.membership_id}>
+                      <td data-label="Customer">{p.name || "Unnamed member"}</td>
+                      <td data-label="Saved as" className="tabular-nums">
+                        {p.phone}
+                      </td>
+                      <td data-label="Fix">
+                        {p.editable ? (
+                          <PhoneFixForm customer={p.customer_id} suggestion={p.suggestion ? formatPhone(p.suggestion) : null} />
+                        ) : (
+                          <span className="text-sm text-subtle">
+                            This customer belongs to more than one shop or signs in themselves, so ask them to update it.
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
       )}
       <section className="panel" aria-labelledby="import-h">
         <div className="panel-head">
