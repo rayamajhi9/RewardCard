@@ -28,7 +28,7 @@ set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa01');
 update ids set a = create_merchant('Shop A', 'iso-shop-a', 'NPR');
 insert into staff(merchant_id, user_id, role)
-  select a, '00000000-0000-0000-0000-00000000aa02'::uuid, 'manager' from ids union all
+  select a, '00000000-0000-0000-0000-00000000aa02'::uuid, 'admin' from ids union all
   select a, '00000000-0000-0000-0000-00000000aa03'::uuid, 'cashier' from ids;
 update ids set a_member = enrol_member(a, 'Asha', 'a-member@example.test');
 
@@ -72,7 +72,7 @@ select ok(pg_temp.b_private_rows() > 5, 'Shop B owner sees Shop B''s own private
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa01');
 select is(pg_temp.b_private_rows(), 0, 'Shop A owner sees no private row of Shop B');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa02');
-select is(pg_temp.b_private_rows(), 0, 'Shop A manager sees no private row of Shop B');
+select is(pg_temp.b_private_rows(), 0, 'Shop A admin sees no private row of Shop B');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa03');
 select is(pg_temp.b_private_rows(), 0, 'Shop A cashier sees no private row of Shop B');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000cc01');
@@ -157,7 +157,7 @@ select throws_ok($$ insert into staff(merchant_id, user_id, role) select a, '000
   '42501', null, 'a cashier cannot add staff');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa02');
 select lives_ok($$ insert into earning_rules(merchant_id, kind, params) select a, 'signup', '{"points":5}' from ids $$,
-  'a manager can add earning rules');
+  'an admin can add earning rules');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000aa01');
 select throws_ok($$ update merchants set plan = 'plus' where id = (select a from ids) $$, null,
   'an owner cannot change their own subscription plan');

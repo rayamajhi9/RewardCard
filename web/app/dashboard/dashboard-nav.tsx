@@ -22,20 +22,22 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/ui/menu";
+import { can, type Permission } from "@/lib/permissions";
 
-type Item = { href: string; label: string; icon: LucideIcon; managers?: boolean };
+// perm: the permission a role needs to see the item (the database enforces it too)
+type Item = { href: string; label: string; icon: LucideIcon; perm?: Permission };
 
 // Grouped by when staff reach for them: all day at the counter, when shaping the
-// program, and occasionally for data. Import needs owner or manager.
+// program, and occasionally for data.
 const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: "Counter",
     items: [
       { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
-      { href: "/dashboard/till", label: "Till", icon: Calculator },
+      { href: "/dashboard/till", label: "Till", icon: Calculator, perm: "sell" },
       { href: "/dashboard/customers", label: "Customers", icon: Users },
-      { href: "/dashboard/orders", label: "Orders", icon: ReceiptText },
-      { href: "/dashboard/vouchers", label: "Vouchers", icon: Ticket },
+      { href: "/dashboard/orders", label: "Orders", icon: ReceiptText, perm: "reports" },
+      { href: "/dashboard/vouchers", label: "Vouchers", icon: Ticket, perm: "sell" },
     ],
   },
   {
@@ -48,7 +50,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: "Data",
-    items: [{ href: "/dashboard/data", label: "Import and export", icon: FileSpreadsheet }],
+    items: [{ href: "/dashboard/data", label: "Import and export", icon: FileSpreadsheet, perm: "data" }],
   },
 ];
 
@@ -66,10 +68,12 @@ function isActive(pathname: string, href: string) {
   return href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(href + "/");
 }
 
-function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+function NavList({ pathname, role, onNavigate }: { pathname: string; role: string | null; onNavigate?: () => void }) {
   return (
     <div className="flex flex-col gap-5">
-      {GROUPS.map((g) => (
+      {GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.perm || can(role, i.perm)) }))
+        .filter((g) => g.items.length > 0)
+        .map((g) => (
         <div key={g.title}>
           <p className="px-3 pb-1.5 text-xs font-medium text-subtle">{g.title}</p>
           <ul className="flex flex-col gap-px">
@@ -157,11 +161,13 @@ export default function DashboardNav({
   slug,
   email,
   hasMerchant,
+  role,
 }: {
   merchantName: string;
   slug?: string;
   email: string;
   hasMerchant: boolean;
+  role: string | null;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -191,14 +197,16 @@ export default function DashboardNav({
         <div className="px-4 pt-4 pb-3">{brand}</div>
         {hasMerchant && (
           <>
-            <div className="px-3 pb-4">
-              <Link href="/dashboard/till" className="btn w-full">
-                <Calculator aria-hidden size={16} /> Record an order
-                <Pending />
-              </Link>
-            </div>
+            {can(role, "sell") && (
+              <div className="px-3 pb-4">
+                <Link href="/dashboard/till" className="btn w-full">
+                  <Calculator aria-hidden size={16} /> Record an order
+                  <Pending />
+                </Link>
+              </div>
+            )}
             <nav aria-label="Dashboard" className="flex-1 overflow-y-auto px-3 pb-4">
-              <NavList pathname={pathname} />
+              <NavList pathname={pathname} role={role} />
             </nav>
           </>
         )}
@@ -232,7 +240,7 @@ export default function DashboardNav({
                 <X aria-hidden size={18} />
               </button>
             </div>
-            {hasMerchant && <NavList pathname={pathname} onNavigate={() => setOpen(false)} />}
+            {hasMerchant && <NavList pathname={pathname} role={role} onNavigate={() => setOpen(false)} />}
             <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3 text-sm">
               <p className="truncate px-3 pb-1 text-xs text-subtle" title={email}>
                 Signed in as {email}
@@ -258,7 +266,7 @@ export default function DashboardNav({
           aria-label="Quick links"
           className="no-print fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[var(--shadow-dock)] lg:hidden"
         >
-          {ALL.filter((i) => DOCK.includes(i.href)).map(({ href, label, icon: Icon }) => {
+          {ALL.filter((i) => DOCK.includes(i.href) && (!i.perm || can(role, i.perm))).map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
             return (
               <Link

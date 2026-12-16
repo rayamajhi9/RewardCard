@@ -1,4 +1,5 @@
 import { requireStaffMerchant } from "@/lib/session";
+import { can } from "@/lib/permissions";
 import { toCsv } from "@/lib/csv";
 import { fetchAll, listMembers } from "@/lib/members";
 
@@ -20,9 +21,9 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
   const { kind } = await ctx.params;
   if (kind === "sample") return file(SAMPLE, "rewardcard-sample-orders.csv");
   const { supabase, merchant, role } = await requireStaffMerchant();
-  // exports hold every customer's contact details: owners and managers only
-  if (role !== "owner" && role !== "manager") {
-    return new Response("Only owners and managers can export data.", { status: 403 });
+  // exports hold every customer's contact details: owners and admins only
+  if (!can(role, "data")) {
+    return new Response("Only owners and admins can export data.", { status: 403 });
   }
   const members = await listMembers(supabase, merchant.id);
   const day = new Date().toISOString().slice(0, 10);
