@@ -5,14 +5,15 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Calculator,
-  Loader2,
+  ChevronsUpDown,
   ExternalLink,
   FileSpreadsheet,
   Gift,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Megaphone,
-  Menu,
+  Menu as MenuIcon,
   ReceiptText,
   SlidersHorizontal,
   Ticket,
@@ -20,9 +21,12 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Menu, menuItemClass } from "@/components/ui/menu";
 
-type Item = { href: string; label: string; icon: LucideIcon };
+type Item = { href: string; label: string; icon: LucideIcon; managers?: boolean };
 
+// Grouped by when staff reach for them: all day at the counter, when shaping the
+// program, and occasionally for data. Import needs owner or manager.
 const GROUPS: { title: string; items: Item[] }[] = [
   {
     title: "Counter",
@@ -44,7 +48,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: "Data",
-    items: [{ href: "/dashboard/data", label: "Import & export", icon: FileSpreadsheet }],
+    items: [{ href: "/dashboard/data", label: "Import and export", icon: FileSpreadsheet }],
   },
 ];
 
@@ -55,9 +59,7 @@ const ALL = GROUPS.flatMap((g) => g.items);
 // A small spinner inside the link that was just pressed, until the page arrives.
 function Pending({ className = "" }: { className?: string }) {
   const { pending } = useLinkStatus();
-  return pending ? (
-    <Loader2 aria-hidden size={14} className={`animate-spin motion-reduce:animate-none ${className}`} />
-  ) : null;
+  return pending ? <Loader2 aria-hidden size={14} className={`animate-spin motion-reduce:animate-none ${className}`} /> : null;
 }
 
 function isActive(pathname: string, href: string) {
@@ -69,8 +71,8 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
     <div className="flex flex-col gap-5">
       {GROUPS.map((g) => (
         <div key={g.title}>
-          <p className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-subtle">{g.title}</p>
-          <ul className="flex flex-col gap-0.5">
+          <p className="px-3 pb-1.5 text-xs font-medium text-subtle">{g.title}</p>
+          <ul className="flex flex-col gap-px">
             {g.items.map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
               return (
@@ -79,10 +81,13 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
                     href={href}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
-                    className={`flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
-                      active ? "bg-accent-soft text-accent-hover" : "text-muted hover:bg-surface-muted hover:text-ink"
+                    className={`relative flex min-h-10 items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-sm transition-colors ${
+                      active
+                        ? "bg-accent-soft font-semibold text-accent-hover"
+                        : "font-medium text-muted hover:bg-surface-muted hover:text-ink"
                     }`}
                   >
+                    {active && <span aria-hidden className="absolute inset-y-2 -left-3 w-[3px] rounded-r bg-accent" />}
                     <Icon aria-hidden size={18} strokeWidth={active ? 2.25 : 1.75} />
                     {label}
                     <Pending className="ml-auto text-subtle" />
@@ -97,23 +102,53 @@ function NavList({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
   );
 }
 
-function Account({ email, slug }: { email: string; slug?: string }) {
+function Initial({ name, size = "md" }: { name: string; size?: "md" | "sm" }) {
   return (
-    <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-[var(--radius-control)] bg-accent font-semibold text-on-accent ${
+        size === "md" ? "size-9 text-base" : "size-8 text-sm"
+      }`}
+    >
+      {name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+// Account and business switcher-style block at the foot of the sidebar.
+function AccountMenu({ email, slug, merchantName }: { email: string; slug?: string; merchantName: string }) {
+  return (
+    <Menu
+      label="Account"
+      side="top"
+      triggerClassName="flex w-full items-center gap-2.5 rounded-[var(--radius-control)] px-2 py-2 text-left hover:bg-surface-muted"
+      trigger={
+        <>
+          <span
+            aria-hidden
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-muted text-sm font-semibold text-muted ring-1 ring-line"
+          >
+            {(email || "?").slice(0, 1).toUpperCase()}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-ink">{email || "Signed in"}</span>
+            <span className="block truncate text-xs text-subtle">{merchantName}</span>
+          </span>
+          <ChevronsUpDown aria-hidden size={16} className="shrink-0 text-subtle" />
+        </>
+      }
+    >
       {slug && (
-        <Link href={`/m/${slug}`} className="flex items-center gap-2 px-3 text-muted hover:text-ink" target="_blank">
-          <ExternalLink aria-hidden size={16} /> Customer page
+        <Link role="menuitem" href={`/m/${slug}`} target="_blank" className={menuItemClass}>
+          <ExternalLink aria-hidden size={16} className="text-subtle" /> Open customer page
         </Link>
       )}
-      <p className="truncate px-3 text-xs text-subtle" title={email}>
-        {email}
-      </p>
       <form action="/auth/signout" method="post">
-        <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-muted hover:bg-surface-muted hover:text-ink">
-          <LogOut aria-hidden size={16} /> Sign out
+        <button role="menuitem" className={menuItemClass}>
+          <LogOut aria-hidden size={16} className="text-subtle" /> Sign out
         </button>
       </form>
-    </div>
+    </Menu>
   );
 }
 
@@ -140,37 +175,40 @@ export default function DashboardNav({
   }, [open]);
 
   const brand = (
-    <Link href="/dashboard" className="flex items-center gap-2 font-semibold text-ink">
-      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-accent text-sm text-on-accent">
-        {merchantName.slice(0, 1).toUpperCase()}
+    <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
+      <Initial name={merchantName} />
+      <span className="min-w-0">
+        <span className="block truncate text-[15px] font-semibold leading-tight text-ink">{merchantName}</span>
+        <span className="block text-xs leading-tight text-subtle">RewardCard</span>
       </span>
-      <span className="truncate">{merchantName}</span>
     </Link>
   );
 
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="no-print fixed inset-y-0 left-0 hidden w-[var(--sidebar-width)] flex-col gap-6 border-r border-line bg-surface px-3 py-5 lg:flex">
-        <div className="px-2">{brand}</div>
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[var(--sidebar-width)] flex-col border-r border-line bg-surface lg:flex">
+        <div className="px-4 pt-4 pb-3">{brand}</div>
         {hasMerchant && (
           <>
-            <Link href="/dashboard/till" className="btn mx-1">
-              <Calculator aria-hidden size={16} /> Record an order
-              <Pending />
-            </Link>
-            <nav aria-label="Dashboard" className="flex-1 overflow-y-auto">
+            <div className="px-3 pb-4">
+              <Link href="/dashboard/till" className="btn w-full">
+                <Calculator aria-hidden size={16} /> Record an order
+                <Pending />
+              </Link>
+            </div>
+            <nav aria-label="Dashboard" className="flex-1 overflow-y-auto px-3 pb-4">
               <NavList pathname={pathname} />
             </nav>
           </>
         )}
-        <div className={hasMerchant ? "" : "mt-auto"}>
-          <Account email={email} slug={slug} />
+        <div className="mt-auto border-t border-line p-2">
+          <AccountMenu email={email} slug={slug} merchantName={merchantName} />
         </div>
       </aside>
 
       {/* Phone and tablet top bar */}
-      <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2.5 lg:hidden">
         {brand}
         <button
           type="button"
@@ -179,15 +217,15 @@ export default function DashboardNav({
           aria-controls="dash-drawer"
           onClick={() => setOpen(true)}
         >
-          <Menu aria-hidden size={18} />
+          <MenuIcon aria-hidden size={18} />
           Menu
         </button>
       </header>
 
       {open && (
         <div className="no-print fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu" id="dash-drawer">
-          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-surface px-3 py-4 shadow-xl">
+          <button type="button" aria-label="Close menu" className="absolute inset-0 bg-ink/45" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 right-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-surface px-3 py-4 shadow-[var(--shadow-float)]">
             <div className="flex items-center justify-between px-2">
               <span className="font-semibold">Menu</span>
               <button type="button" className="btn-quiet px-2" aria-label="Close menu" onClick={() => setOpen(false)} autoFocus>
@@ -195,8 +233,20 @@ export default function DashboardNav({
               </button>
             </div>
             {hasMerchant && <NavList pathname={pathname} onNavigate={() => setOpen(false)} />}
-            <div className="mt-auto">
-              <Account email={email} slug={slug} />
+            <div className="mt-auto flex flex-col gap-1 border-t border-line pt-3 text-sm">
+              <p className="truncate px-3 pb-1 text-xs text-subtle" title={email}>
+                Signed in as {email}
+              </p>
+              {slug && (
+                <Link href={`/m/${slug}`} target="_blank" className={menuItemClass}>
+                  <ExternalLink aria-hidden size={16} className="text-subtle" /> Open customer page
+                </Link>
+              )}
+              <form action="/auth/signout" method="post">
+                <button className={menuItemClass}>
+                  <LogOut aria-hidden size={16} className="text-subtle" /> Sign out
+                </button>
+              </form>
             </div>
           </div>
         </div>
@@ -219,6 +269,7 @@ export default function DashboardNav({
                   active ? "text-accent" : "text-muted hover:text-ink"
                 }`}
               >
+                {active && <span aria-hidden className="absolute inset-x-6 top-0 h-[3px] rounded-b bg-accent" />}
                 <Icon aria-hidden size={20} strokeWidth={active ? 2.25 : 1.75} />
                 {label}
                 <Pending className="absolute top-1.5 right-1/4" />

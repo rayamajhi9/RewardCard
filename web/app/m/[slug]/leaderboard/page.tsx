@@ -18,38 +18,47 @@ export default async function Leaderboard({ params }: PageProps<"/m/[slug]/leade
   );
   return (
     <MemberShell name={merchant.name} slug={slug} active="/leaderboard" unread={unread}>
-      <section className="card p-0">
-        <div className="px-5 pt-4">
-          <h1 className="font-semibold">Top members, {month}</h1>
-          <p className="text-xs text-stone-500">Points earned from bills and check-ins this month.</p>
-        </div>
+      <div>
+        <h1 className="text-lg font-semibold">Top members, {month}</h1>
+        <p className="text-sm text-muted">Points earned from bills and check-ins this month.</p>
+      </div>
+      <section className="panel" aria-label="Top members">
         {error ? (
-          <p className="px-5 py-6 text-sm text-red-700">Couldn&apos;t load the list. Please try again.</p>
+          <p role="alert" className="px-4 py-8 text-center text-sm text-danger">
+            The list didn&apos;t load. Pull down to refresh, or try again in a minute.
+          </p>
+        ) : rows.length === 0 ? (
+          <p className="px-4 py-10 text-center text-sm text-muted">
+            No points earned yet this month. Your next bill could put you first.
+          </p>
         ) : (
-          <ol className="mt-2 divide-y divide-stone-100">
+          <ol className="divide-y divide-line">
             {rows.map((r) => (
               <li
                 key={`${r.rank}-${r.display_name}-${r.is_me}`}
-                className={`flex items-center gap-3 px-5 py-3 text-sm ${r.is_me ? "bg-emerald-50 font-semibold" : ""}`}
+                className={`flex items-center gap-3 px-4 py-3 text-sm ${r.is_me ? "bg-points-soft font-semibold" : ""}`}
               >
-                <span className="w-6 text-right tabular-nums text-stone-500">{r.rank}</span>
-                <span className="flex-1">
+                <span
+                  className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums ${
+                    r.rank <= 3 ? "bg-points text-ink" : "bg-surface-muted text-muted ring-1 ring-line"
+                  }`}
+                >
+                  {r.rank}
+                </span>
+                <span className="min-w-0 flex-1 truncate">
                   {r.display_name}
-                  {r.is_me && " (you)"}
+                  {r.is_me && <span className="text-points-ink"> (you)</span>}
                 </span>
                 <span className="tabular-nums">{formatPoints(r.points_earned)} pts</span>
               </li>
             ))}
-            {rows.length === 0 && (
-              <li className="px-5 py-6 text-center text-stone-500">No points earned yet this month. Be the first!</li>
-            )}
           </ol>
         )}
       </section>
-      <p className="text-center text-xs text-stone-500">
+      <p className="text-center text-xs text-subtle">
         Only first names and initials are shown.{" "}
         {membership.show_on_leaderboard ? "Others can see you here. " : "You're hidden from others. "}
-        <Link href={`/m/${slug}/settings`} className="underline">
+        <Link href={`/m/${slug}/settings`} className="font-medium text-accent underline">
           Change this
         </Link>
       </p>

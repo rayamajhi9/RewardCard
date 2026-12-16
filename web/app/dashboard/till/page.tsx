@@ -1,6 +1,12 @@
+import Link from "next/link";
+import { UserPlus } from "lucide-react";
 import { requireStaffMerchant } from "@/lib/session";
 import { listMembers } from "@/lib/members";
+import { PageHeader } from "@/components/ui/page-header";
+import { EmptyState } from "@/components/ui/empty-state";
 import TillForm from "./till-form";
+
+export const metadata = { title: "Till" };
 
 export default async function TillPage({ searchParams }: PageProps<"/dashboard/till">) {
   const { supabase, merchant, role } = await requireStaffMerchant();
@@ -8,15 +14,25 @@ export default async function TillPage({ searchParams }: PageProps<"/dashboard/t
   const sp = await searchParams;
   const preselect = typeof sp.member === "string" ? sp.member : "";
   return (
-    <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Record an order</h1>
-        <p className="mt-1 text-sm text-muted">
-          Find the customer, enter the bill, ask if they want to use points, then confirm.
-        </p>
-      </div>
+    <div className="flex flex-col gap-5">
+      <PageHeader
+        title="Record an order"
+        description="Find the customer, enter the bill, ask if they want to use points, then confirm."
+      />
       {members.length === 0 ? (
-        <p className="card text-sm">Add a customer first, on the Customers page.</p>
+        <div className="panel">
+          <EmptyState
+            icon={UserPlus}
+            title="Add a customer first"
+            action={
+              <Link href="/dashboard/customers" className="btn">
+                Go to Customers
+              </Link>
+            }
+          >
+            Orders earn points for a customer, so the till needs at least one.
+          </EmptyState>
+        </div>
       ) : (
         <TillForm
           merchantId={merchant.id}

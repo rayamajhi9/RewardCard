@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 import { savePrefs } from "../actions";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { FormMessage } from "@/components/ui/form-message";
 
 export default function PrefsForm({
   slug,
@@ -16,30 +18,44 @@ export default function PrefsForm({
 }) {
   const [message, action, pending] = useActionState(savePrefs, null);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} className="flex flex-col gap-5">
       <input type="hidden" name="slug" value={slug} />
       <div>
         <label className="label" htmlFor="pref-name">
           Your name
         </label>
-        <input id="pref-name" name="name" required maxLength={80} defaultValue={name} autoComplete="name" className="input" />
+        <input
+          id="pref-name"
+          name="name"
+          required
+          maxLength={80}
+          defaultValue={name}
+          autoComplete="name"
+          className="input min-h-11"
+        />
       </div>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="marketing" defaultChecked={marketing} className="mt-1" />
-        <span>Send me news and offers by email</span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="leaderboard" defaultChecked={leaderboard} className="mt-1" />
-        <span>Show me on the top members list (first name and initial only)</span>
-      </label>
-      <button className="btn" disabled={pending}>
-        {pending ? "Saving…" : "Save"}
-      </button>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="label">Privacy</legend>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" name="marketing" defaultChecked={marketing} className="check mt-0.5" />
+          <span>Send me news and offers by email</span>
+        </label>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" name="leaderboard" defaultChecked={leaderboard} className="check mt-0.5" />
+          <span>
+            Show me on the top members list
+            <span className="block text-xs text-subtle">First name and initial only.</span>
+          </span>
+        </label>
+      </fieldset>
       {message && (
-        <p role="status" className={`text-sm ${message === "Saved." ? "text-emerald-700" : "text-red-700"}`}>
-          {message}
-        </p>
+        <FormMessage tone={message === "Saved." ? "success" : "error"}>
+          {message === "Saved." ? "Settings saved." : message}
+        </FormMessage>
       )}
+      <SubmitButton pending={pending} pendingLabel="Saving…" className="btn min-h-11">
+        Save settings
+      </SubmitButton>
     </form>
   );
 }

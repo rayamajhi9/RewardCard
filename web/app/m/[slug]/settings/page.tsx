@@ -8,9 +8,11 @@ export default async function Settings({ params }: PageProps<"/m/[slug]/settings
   const unread = await unreadCount(membership.id);
   return (
     <MemberShell name={merchant.name} slug={slug} active="/settings" unread={unread}>
-      <section className="card">
-        <h1 className="mb-1 font-semibold">Settings</h1>
-        <p className="mb-4 text-xs text-stone-500">Signed in as {user.email}</p>
+      <div>
+        <h1 className="text-lg font-semibold">Settings</h1>
+        <p className="text-sm text-muted">Signed in as {user.email}</p>
+      </div>
+      <section className="panel p-5" aria-label="Your details and privacy">
         <PrefsForm
           slug={slug}
           name={me?.name ?? ""}

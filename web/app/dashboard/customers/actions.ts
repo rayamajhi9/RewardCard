@@ -11,7 +11,7 @@ export async function addCustomer(_: string | null, form: FormData): Promise<str
   const { error } = await supabase.rpc("enrol_member", { p_merchant: merchant.id, p_name: name, p_contact: contact });
   if (error) return error.message;
   revalidatePath("/dashboard/customers");
-  return "Added.";
+  return "Customer added. They can earn points at the till now.";
 }
 
 // Staff claim a reward for a customer at the counter. The voucher it makes is

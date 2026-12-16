@@ -5,6 +5,7 @@ import OfferPopup from "./offer-popup";
 import { nextMilestone, unlockedRate, type Rule } from "@/lib/engine";
 import { formatMoney, formatPoints } from "@/lib/money";
 import JoinForm from "./join-form";
+import { LoyaltyCard } from "@/components/loyalty-card";
 
 const KIND: Record<string, string> = {
   earn_order: "Points earned",
@@ -29,11 +30,11 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
 
   if (!user) {
     return shell(
-      <div className="card text-center">
-        <h1 className="text-xl font-semibold">Your rewards card</h1>
-        <p className="mt-2 text-sm text-stone-600">Sign in with your email to see your points or join.</p>
-        <Link className="btn mt-4" href={`/login?next=/m/${slug}`}>
-          Sign in
+      <div className="panel flex flex-col items-center gap-3 px-6 py-8 text-center">
+        <h1 className="text-xl font-semibold">Your {merchant.name} rewards card</h1>
+        <p className="text-sm text-muted">Sign in with your email to see your points, or to join if you&apos;re new.</p>
+        <Link className="btn mt-1 min-h-11 w-full" href={`/login?next=/m/${slug}`}>
+          Sign in or join
         </Link>
       </div>,
     );
@@ -43,13 +44,13 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   // the database also refuses to let staff join their own program.
   if (staff) {
     return shell(
-      <div className="card text-center">
+      <div className="panel flex flex-col items-center gap-3 px-6 py-8 text-center">
         <h1 className="text-xl font-semibold">This is your customers&apos; page</h1>
-        <p className="mt-2 text-sm text-stone-600">
-          You&apos;re signed in as {user.email}, which works at {merchant.name}. Customers open this link to see their
-          points. Staff accounts can&apos;t join their own shop&apos;s program.
+        <p className="text-sm text-muted">
+          You&apos;re signed in as {user.email}, which works at {merchant.name}. Customers open this link to see their points.
+          Staff accounts can&apos;t join their own shop&apos;s program.
         </p>
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-1 flex flex-wrap justify-center gap-2">
           <Link className="btn" href="/dashboard">
             Go to dashboard
           </Link>
@@ -63,10 +64,10 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
 
   if (!membership) {
     return shell(
-      <div className="card text-center">
+      <div className="panel flex flex-col gap-2 px-6 py-7">
         <h1 className="text-xl font-semibold">Join {merchant.name} rewards</h1>
-        <p className="mt-2 text-sm text-stone-600">
-          Signed in as {user.email}. If the shop added you with this email, your points will appear once you join.
+        <p className="text-sm text-muted">
+          Signed in as {user.email}. If the shop already added you with this email, your points appear as soon as you join.
         </p>
         <JoinForm slug={slug} name={me?.name ?? ""} />
       </div>,
@@ -109,67 +110,72 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   return (
     <MemberShell name={merchant.name} slug={slug} active="" unread={unread}>
       {popup && <OfferPopup id={popup.id} title={popup.title} body={popup.body} />}
-      <div>
-        <p className="text-lg font-semibold">
-          {greeting(merchant.timezone)}
-          {me?.name ? `, ${me.name.split(" ")[0]}` : ""}!
-        </p>
-      </div>
-      <div className="card text-center">
-        <p className="label">Points</p>
-        <p className="text-5xl font-semibold">{formatPoints(membership.points_balance)}</p>
-        <p className="mt-2 text-sm text-stone-600">
-          Worth about {money(worth)} off your bill · {rate} pts = {money(100)}
-        </p>
-        {ms && (
-          <div className="mt-4 text-left">
-            <p className="text-xs text-stone-600">{ms.label}</p>
-            <div className="mt-1 h-2 rounded bg-stone-200">
-              <div className="h-2 rounded bg-emerald-600" style={{ width: `${ms.pct}%` }} />
-            </div>
-          </div>
-        )}
-        <p className="mt-4 text-xs text-stone-500">
-          {membership.visit_count} visits · {money(membership.lifetime_spend_minor)} spent
-        </p>
-      </div>
+      <p className="text-lg font-semibold">
+        {greeting(merchant.timezone)}
+        {me?.name ? `, ${me.name.split(" ")[0]}` : ""}
+      </p>
+      <LoyaltyCard
+        shop={merchant.name}
+        holder={me?.name ?? undefined}
+        points={formatPoints(membership.points_balance)}
+        worth={money(worth)}
+        rate={`${rate} pts = ${money(100)}`}
+        progress={ms ? { label: ms.label, pct: ms.pct } : undefined}
+      />
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] border border-line bg-line">
+        <div className="bg-surface px-4 py-3">
+          <dt className="text-xs text-subtle">Visits</dt>
+          <dd className="figure text-2xl">{formatPoints(membership.visit_count)}</dd>
+        </div>
+        <div className="bg-surface px-4 py-3">
+          <dt className="text-xs text-subtle">Spent so far</dt>
+          <dd className="figure text-2xl">{money(membership.lifetime_spend_minor)}</dd>
+        </div>
+      </dl>
       {(offers ?? []).length > 0 && (
         <section aria-labelledby="offers-h" className="flex flex-col gap-3">
           <h2 id="offers-h" className="font-semibold">
             Offers for you
           </h2>
           {(offers ?? []).map((o) => (
-            <article key={o.id} className="card border-l-4 border-l-amber-500">
-              <h3 className="font-semibold">{o.title}</h3>
-              {o.body && <p className="mt-1 whitespace-pre-line text-sm text-stone-600">{o.body}</p>}
-              <p className="mt-2 text-xs text-stone-500">Until {endDay.format(new Date(o.ends_at))}</p>
+            <article key={o.id} className="panel flex gap-3 p-4">
+              <span aria-hidden className="w-1 shrink-0 rounded-full bg-points" />
+              <div className="min-w-0">
+                <h3 className="font-semibold">{o.title}</h3>
+                {o.body && <p className="mt-1 text-sm whitespace-pre-line text-muted">{o.body}</p>}
+                <p className="mt-2 text-xs text-subtle">Until {endDay.format(new Date(o.ends_at))}</p>
+              </div>
             </article>
           ))}
         </section>
       )}
-      <section className="card p-0">
-        <h2 className="px-5 pt-4 font-semibold">Point history</h2>
-        <ul className="mt-2 divide-y divide-stone-100">
+      <section className="panel" aria-labelledby="history-h">
+        <h2 id="history-h" className="border-b border-line px-4 py-3 font-semibold">
+          Point history
+        </h2>
+        <ul className="divide-y divide-line">
           {(ledger ?? []).map((l) => (
-            <li key={l.id} className="flex items-center justify-between px-5 py-3 text-sm">
-              <div>
-                <p className="font-medium">{KIND[l.kind] ?? l.kind}</p>
-                <p className="text-xs text-stone-500">
+            <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{KIND[l.kind] ?? l.kind}</p>
+                <p className="truncate text-xs text-subtle">
                   {l.order_id && refs.get(l.order_id) ? `Bill ${refs.get(l.order_id)} · ` : ""}
-                  {new Date((l.order_id && orderedAt.get(l.order_id)) || l.created_at).toLocaleString("en", {
+                  {new Date((l.order_id && orderedAt.get(l.order_id)) || l.created_at).toLocaleString("en-GB", {
                     timeZone: merchant.timezone,
                     dateStyle: "medium",
                     timeStyle: "short",
                   })}
                 </p>
               </div>
-              <span className={l.delta > 0 ? "font-semibold text-emerald-700" : "font-semibold text-red-700"}>
-                {l.delta > 0 ? "+" : ""}
-                {formatPoints(l.delta)}
+              <span className={`shrink-0 font-semibold tabular-nums ${l.delta > 0 ? "text-success" : "text-danger"}`}>
+                {l.delta > 0 ? "+" : "−"}
+                {formatPoints(Math.abs(l.delta))}
               </span>
             </li>
           ))}
-          {(ledger ?? []).length === 0 && <li className="px-5 py-6 text-center text-sm text-stone-500">No points yet.</li>}
+          {(ledger ?? []).length === 0 && (
+            <li className="px-4 py-8 text-center text-sm text-muted">No points yet. You&apos;ll earn them on your next bill.</li>
+          )}
         </ul>
       </section>
     </MemberShell>
