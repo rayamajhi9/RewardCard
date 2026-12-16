@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 import {
   Calculator,
   ChevronsUpDown,
@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  Check,
   Megaphone,
   Menu as MenuIcon,
   ReceiptText,
@@ -19,12 +20,47 @@ import {
   Store,
   SlidersHorizontal,
   Ticket,
+  UserCog,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { Menu, menuItemClass } from "@/components/ui/menu";
-import { can, type Permission } from "@/lib/permissions";
+import { can, ROLE_LABELS, type Permission } from "@/lib/permissions";
+import { switchMerchant } from "./switch-action";
+
+export type ShopChoice = { id: string; name: string; role: string };
+
+// One entry per shop this person works at; the current one is ticked.
+function ShopSwitcher({ merchants, currentId }: { merchants: ShopChoice[]; currentId?: string }) {
+  if (merchants.length < 2) return null;
+  return (
+    <div className="border-b border-line pb-1 mb-1">
+      <p className="px-3 pt-1 pb-1 text-xs text-subtle">Switch shop</p>
+      {merchants.map((m) => (
+        // called directly, not as a form submit: the menu closes on click and
+        // would unmount a form before the browser submits it
+        <button
+          key={m.id}
+          type="button"
+          role="menuitem"
+          className={menuItemClass}
+          aria-current={m.id === currentId ? "true" : undefined}
+          onClick={() => {
+            if (m.id === currentId) return;
+            const fd = new FormData();
+            fd.set("merchant", m.id);
+            startTransition(() => switchMerchant(fd));
+          }}
+        >
+          <Check aria-hidden size={16} className={m.id === currentId ? "text-accent" : "invisible"} />
+          <span className="min-w-0 flex-1 truncate text-left">{m.name}</span>
+          <span className="text-xs text-subtle">{ROLE_LABELS[m.role as keyof typeof ROLE_LABELS] ?? m.role}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // perm: the permission a role needs to see the item (the database enforces it too)
 type Item = { href: string; label: string; icon: LucideIcon; perm?: Permission };
@@ -54,6 +90,7 @@ const GROUPS: { title: string; items: Item[] }[] = [
     title: "Business",
     items: [
       { href: "/dashboard/outlets", label: "Outlets", icon: Store, perm: "outlets" },
+      { href: "/dashboard/staff", label: "Staff", icon: UserCog, perm: "staff" },
       { href: "/dashboard/settings", label: "Settings", icon: Settings, perm: "settings" },
     ],
   },
@@ -129,7 +166,19 @@ function Initial({ name, size = "md" }: { name: string; size?: "md" | "sm" }) {
 }
 
 // Account and business switcher-style block at the foot of the sidebar.
-function AccountMenu({ email, slug, merchantName }: { email: string; slug?: string; merchantName: string }) {
+function AccountMenu({
+  email,
+  slug,
+  merchantName,
+  merchants,
+  currentId,
+}: {
+  email: string;
+  slug?: string;
+  merchantName: string;
+  merchants: ShopChoice[];
+  currentId?: string;
+}) {
   return (
     <Menu
       label="Account"
@@ -151,6 +200,7 @@ function AccountMenu({ email, slug, merchantName }: { email: string; slug?: stri
         </>
       }
     >
+      <ShopSwitcher merchants={merchants} currentId={currentId} />
       {slug && (
         <Link role="menuitem" href={`/m/${slug}`} target="_blank" className={menuItemClass}>
           <ExternalLink aria-hidden size={16} className="text-subtle" /> Open customer page
@@ -171,12 +221,16 @@ export default function DashboardNav({
   email,
   hasMerchant,
   role,
+  merchants = [],
+  currentId,
 }: {
   merchantName: string;
   slug?: string;
   email: string;
   hasMerchant: boolean;
   role: string | null;
+  merchants?: ShopChoice[];
+  currentId?: string;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -220,7 +274,7 @@ export default function DashboardNav({
           </>
         )}
         <div className="mt-auto border-t border-line p-2">
-          <AccountMenu email={email} slug={slug} merchantName={merchantName} />
+          <AccountMenu email={email} slug={slug} merchantName={merchantName} merchants={merchants} currentId={currentId} />
         </div>
       </aside>
 
@@ -254,6 +308,7 @@ export default function DashboardNav({
               <p className="truncate px-3 pb-1 text-xs text-subtle" title={email}>
                 Signed in as {email}
               </p>
+              <ShopSwitcher merchants={merchants} currentId={currentId} />
               {slug && (
                 <Link href={`/m/${slug}`} target="_blank" className={menuItemClass}>
                   <ExternalLink aria-hidden size={16} className="text-subtle" /> Open customer page

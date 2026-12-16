@@ -34,11 +34,17 @@ export default function LoginForm() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await createClient().auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
+    const supabase = createClient();
+    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
     if (error) {
       setBusy(false);
       return setError(error.message);
     }
+    // join any shop that invited this email; a failure here shouldn't block sign-in
+    await supabase.rpc("accept_invites").then(
+      () => undefined,
+      () => undefined,
+    );
     router.replace(next);
     router.refresh();
   }

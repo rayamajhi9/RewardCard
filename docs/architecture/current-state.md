@@ -38,6 +38,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/rules` | staff (writes: owner/manager via RLS) | Three bracket ladders + welcome bonus |
 | `/dashboard/rewards` | owner/manager | Reward catalogue |
 | `/dashboard/outlets` | owner/admin (outlet manager: own outlet) | Outlet details and status |
+| `/dashboard/staff` | owner, admin, outlet manager | Staff list, invites by email, role changes, removal. No invite email is sent yet: the person signs in with the invited email and joins |
 | `/dashboard/settings` | owner/admin | Business details, card branding, programme limits, open a draft shop |
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
@@ -65,7 +66,8 @@ The schema is multi-merchant (every row has `merchant_id`, RLS is per merchant),
 
 - One merchant per staff login (first `staff` row wins). No merchant switcher.
 - No staff invitations; `staff` rows can only be created by an owner with direct table access. No UI.
-- Outlets exist (one "Main" outlet created per merchant) but no UI; the till always passes `p_outlet = null`, so `orders.outlet_id` and ledger `outlet_id` are null for sales. `balance_scope = 'outlet'` is untested in the app.
+- (Fixed in Phase 2 task 5) Outlets have a UI and the till records the outlet. `balance_scope = 'outlet'` is still untested in the app.
+- Someone who works at several shops picks one from the account menu ("Switch shop"); the choice is an httpOnly `rc-merchant` cookie, and the server only accepts a shop the person is staff at. Without it the dashboard opens their oldest shop.
 - `tiers` table is unused; tiers are effectively the bracket ladders.
 - `merchants.plan` exists but nothing enforces it; owners can change it themselves.
 - `campaigns` and `messages` tables exist with no code.
