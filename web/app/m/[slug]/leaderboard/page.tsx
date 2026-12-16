@@ -2,34 +2,35 @@ import Link from "next/link";
 import { requireMember, unreadCount } from "@/lib/member";
 import { formatPoints } from "@/lib/money";
 import { MemberShell } from "../member-shell";
+import { localeOf } from "@/lib/i18n";
 
 type Row = { rank: number; display_name: string; points_earned: number; is_me: boolean };
 
 export default async function Leaderboard({ params }: PageProps<"/m/[slug]/leaderboard">) {
   const { slug } = await params;
-  const { supabase, merchant, membership } = await requireMember(slug);
+  const { supabase, merchant, membership, lang, t } = await requireMember(slug);
   const [{ data, error }, unread] = await Promise.all([
     supabase.rpc("leaderboard", { p_slug: slug }),
     unreadCount(membership.id),
   ]);
   const rows = (data ?? []) as Row[];
-  const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: merchant.timezone }).format(
+  const month = new Intl.DateTimeFormat(localeOf(lang), { month: "long", year: "numeric", timeZone: merchant.timezone }).format(
     new Date(),
   );
   return (
-    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/leaderboard" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="/leaderboard" unread={unread} lang={lang}>
       <div>
-        <h1 className="text-lg font-semibold">Top members, {month}</h1>
-        <p className="text-sm text-muted">Points earned from bills and check-ins this month.</p>
+        <h1 className="text-lg font-semibold">{t("top.title", { month })}</h1>
+        <p className="text-sm text-muted">{t("top.subtitle")}</p>
       </div>
-      <section className="panel" aria-label="Top members">
+      <section className="panel" aria-label={t("top.label")}>
         {error ? (
           <p role="alert" className="px-4 py-8 text-center text-sm text-danger">
-            The list didn&apos;t load. Pull down to refresh, or try again in a minute.
+            {t("top.error")}
           </p>
         ) : rows.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted">
-            No points earned yet this month. Your next bill could put you first.
+            {t("top.empty")}
           </p>
         ) : (
           <ol className="divide-y divide-line">
@@ -47,19 +48,18 @@ export default async function Leaderboard({ params }: PageProps<"/m/[slug]/leade
                 </span>
                 <span className="min-w-0 flex-1 truncate">
                   {r.display_name}
-                  {r.is_me && <span className="text-points-ink"> (you)</span>}
+                  {r.is_me && <span className="text-points-ink"> {t("top.you")}</span>}
                 </span>
-                <span className="tabular-nums">{formatPoints(r.points_earned)} pts</span>
+                <span className="tabular-nums">{formatPoints(r.points_earned)} {t("common.pts")}</span>
               </li>
             ))}
           </ol>
         )}
       </section>
       <p className="text-center text-xs text-subtle">
-        Only first names and initials are shown.{" "}
-        {membership.show_on_leaderboard ? "Others can see you here. " : "You're hidden from others. "}
+        {t("top.privacy")} {membership.show_on_leaderboard ? t("top.visible") : t("top.hidden")}{" "}
         <Link href={`/m/${slug}/settings`} className="font-medium text-accent underline">
-          Change this
+          {t("top.change")}
         </Link>
       </p>
     </MemberShell>

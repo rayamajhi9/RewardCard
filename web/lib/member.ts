@@ -2,6 +2,8 @@ import "server-only";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { translator } from "@/lib/i18n";
+import { requestLang } from "@/lib/i18n/server";
 
 export type MemberMerchant = {
   id: string;
@@ -12,6 +14,7 @@ export type MemberMerchant = {
   status: "draft" | "active" | "suspended";
   brand_color: string | null;
   logo_url: string | null;
+  default_language: string;
 };
 export type Membership = {
   id: string;
@@ -27,7 +30,7 @@ export const getMemberContext = cache(async (slug: string) => {
   const supabase = await createClient();
   const { data: row } = await supabase
     .from("merchants")
-    .select("id, name, card_name, slug, currency, timezone, status, brand_color, logo_url")
+    .select("id, name, card_name, slug, currency, timezone, status, brand_color, logo_url, default_language")
     .eq("slug", slug)
     .maybeSingle();
   if (!row) notFound();
@@ -36,10 +39,13 @@ export const getMemberContext = cache(async (slug: string) => {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return { supabase, merchant: merchant as MemberMerchant, user: null, staff: false, me: null, membership: null };
+  if (!user) {
+    const lang = await requestLang({ shopDefault: merchant.default_language });
+    return { supabase, merchant, user: null, staff: false, me: null, membership: null, lang, t: translator(lang) };
+  }
   const [{ data: staffRow }, { data: me }] = await Promise.all([
     supabase.from("staff").select("role").eq("merchant_id", merchant.id).eq("user_id", user.id).maybeSingle(),
-    supabase.from("customers").select("id, name").eq("user_id", user.id).maybeSingle(),
+    supabase.from("customers").select("id, name, preferred_language").eq("user_id", user.id).maybeSingle(),
   ]);
   const { data: membership } = me
     ? await supabase
@@ -49,12 +55,15 @@ export const getMemberContext = cache(async (slug: string) => {
         .eq("customer_id", me.id)
         .maybeSingle()
     : { data: null };
+  const lang = await requestLang({ customer: me?.preferred_language, shopDefault: merchant.default_language });
   return {
+    lang,
+    t: translator(lang),
     supabase,
     merchant: merchant as MemberMerchant,
     user,
     staff: Boolean(staffRow),
-    me: me as { id: string; name: string | null } | null,
+    me: me as { id: string; name: string | null; preferred_language: string | null } | null,
     membership: membership as Membership | null,
   };
 });

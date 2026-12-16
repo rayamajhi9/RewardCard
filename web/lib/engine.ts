@@ -47,7 +47,8 @@ export function unlockedRate(rules: Rule[], lifetimeMinor: number, visits: numbe
   return rates.length ? Math.min(...rates) : DEFAULT_RATE;
 }
 
-export type Milestone = { label: string; pct: number };
+// label is English (dashboard); kind/remaining/rate let customer pages translate it.
+export type Milestone = { label: string; pct: number; kind: "spend" | "visits"; remaining: number; rate: number };
 
 // Port of the prototype's getNextRateMilestone: the closest better rate to unlock.
 export function nextMilestone(
@@ -64,6 +65,9 @@ export function nextMilestone(
       options.push({
         label: `${fmtMoney(r.params.min - lifetimeMinor)} more spend to ${r.params.redeem_rate} pts per unit`,
         pct: Math.min(100, Math.round((lifetimeMinor / r.params.min) * 100)),
+        kind: "spend",
+        remaining: r.params.min - lifetimeMinor,
+        rate: r.params.redeem_rate,
         gap: (r.params.min - lifetimeMinor) / Math.max(1, r.params.min),
       });
     }
@@ -72,10 +76,16 @@ export function nextMilestone(
       options.push({
         label: `${d} more ${d === 1 ? "visit" : "visits"} to ${r.params.redeem_rate} pts per unit`,
         pct: Math.min(100, Math.round((visits / r.params.min) * 100)),
+        kind: "visits",
+        remaining: d,
+        rate: r.params.redeem_rate,
         gap: d / Math.max(1, r.params.min),
       });
     }
   }
   options.sort((a, b) => a.gap - b.gap);
-  return options[0] ? { label: options[0].label, pct: options[0].pct } : null;
+  if (!options[0]) return null;
+  const { gap: _gap, ...best } = options[0];
+  void _gap;
+  return best;
 }

@@ -1,12 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { getMemberContext } from "@/lib/member";
+import { isLang, LANG_COOKIE } from "@/lib/i18n";
 
 export async function joinProgram(_: string | null, form: FormData): Promise<string | null> {
   const slug = String(form.get("slug") ?? "");
   const name = String(form.get("name") ?? "").trim();
-  if (!name) return "Please enter your name.";
+  const { t } = await getMemberContext(slug);
+  if (!name) return t("common.enterName");
   const supabase = await createClient();
   const { error } = await supabase.rpc("join_merchant", { p_slug: slug, p_name: name });
   if (error) return error.message;
@@ -16,10 +20,11 @@ export async function joinProgram(_: string | null, form: FormData): Promise<str
 
 async function myMembership(slug: string) {
   const supabase = await createClient();
+  const { t } = await getMemberContext(slug);
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Please sign in again.");
+  if (!user) throw new Error(t("common.signInAgain"));
   // filter on the signed-in customer: staff can read every membership of their shop
   const { data } = await supabase
     .from("memberships")
@@ -27,8 +32,8 @@ async function myMembership(slug: string) {
     .eq("merchant.slug", slug)
     .eq("customer.user_id", user.id)
     .maybeSingle();
-  if (!data) throw new Error("You need to join first.");
-  return { supabase, membershipId: data.id as string };
+  if (!data) throw new Error(t("common.joinFirst"));
+  return { supabase, membershipId: data.id as string, t };
 }
 
 export type ClaimResult = { error?: string; code?: string } | null;
@@ -37,12 +42,12 @@ export async function claimReward(_: ClaimResult, form: FormData): Promise<Claim
   const slug = String(form.get("slug") ?? "");
   let code: string | undefined;
   try {
-    const { supabase, membershipId } = await myMembership(slug);
+    const { supabase, membershipId, t } = await myMembership(slug);
     const { data: id, error } = await supabase.rpc("redeem_reward", {
       p_membership: membershipId,
       p_reward: String(form.get("reward") ?? ""),
     });
-    if (error) return { error: error.message === "not enough points" ? "You don't have enough points yet." : error.message };
+    if (error) return { error: error.message === "not enough points" ? t("claim.notEnough") : error.message };
     const { data } = await supabase.from("redemptions").select("claim_code").eq("id", id as string).maybeSingle();
     code = data?.claim_code ?? undefined;
   } catch (e) {
@@ -69,8 +74,9 @@ export async function markInboxRead(slug: string) {
 export async function savePrefs(_: string | null, form: FormData): Promise<string | null> {
   const slug = String(form.get("slug") ?? "");
   const name = String(form.get("name") ?? "").trim();
-  if (!name) return "Please enter your name.";
-  if (name.length > 80) return "Keep your name under 80 characters.";
+  const { t } = await getMemberContext(slug);
+  if (!name) return t("common.enterName");
+  if (name.length > 80) return t("common.nameTooLong");
   try {
     const { supabase, membershipId } = await myMembership(slug);
     const { error } = await supabase.rpc("set_member_prefs", {
@@ -85,4 +91,18 @@ export async function savePrefs(_: string | null, form: FormData): Promise<strin
   }
   revalidatePath(`/m/${slug}`, "layout");
   return "Saved.";
+}
+
+// The customer's language for these pages: saved on their account (so it
+// follows them to other devices) and in a cookie (so sign-in follows it too).
+export async function setLanguage(_: string | null, form: FormData): Promise<string | null> {
+  const slug = String(form.get("slug") ?? "");
+  const lang = form.get("lang");
+  if (!isLang(lang)) return "Choose a language from the list.";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_preferred_language", { p_lang: lang });
+  if (error) return error.message;
+  (await cookies()).set(LANG_COOKIE, lang, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax" });
+  revalidatePath(`/m/${slug}`, "layout");
+  return "ok";
 }
