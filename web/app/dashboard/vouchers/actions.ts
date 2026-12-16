@@ -19,6 +19,7 @@ export async function markUsed(form: FormData) {
   const { error } = await supabase.rpc("use_voucher", { p_merchant: merchant.id, p_code: code });
   if (error) throw new Error(error.message);
   revalidatePath("/dashboard/vouchers");
+  revalidatePath("/dashboard/customers", "layout");
 }
 
 export async function cancelVoucher(form: FormData) {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { quoteOrder, recordOrder, type Quote, type RecordResult } from "./actions";
 import { formatMoney, formatPoints } from "@/lib/money";
@@ -25,10 +26,12 @@ export default function TillForm({
   members,
   currency,
   preselect,
+  cheapestReward,
 }: {
   members: Member[];
   currency: string;
   preselect: string;
+  cheapestReward: { name: string; points_cost: number } | null;
 }) {
   const [search, setSearch] = useState("");
   const [membership, setMembership] = useState(preselect || members[0]?.id || "");
@@ -170,6 +173,10 @@ export default function TillForm({
               Max ({formatPoints(maxRedeem)})
             </button>
           </div>
+          <p className="mt-1 text-xs text-stone-500">
+            Points spent here come off this bill as a discount. Leave it at 0 if the customer is saving points for a
+            reward.
+          </p>
         </div>
         <button className="btn" disabled={pending || !shown}>
           {pending ? "Saving…" : "Record order"}
@@ -178,7 +185,10 @@ export default function TillForm({
         {result?.ok && (
           <p className="text-sm text-emerald-800">
             Saved {result.ok.ref}: {formatPoints(result.ok.quote.earned_total)} points earned,{" "}
-            {formatPoints(result.ok.quote.points_redeemed)} redeemed, paid {money(result.ok.quote.net_minor)}.
+            {formatPoints(result.ok.quote.points_redeemed)} redeemed, paid {money(result.ok.quote.net_minor)}.{" "}
+            <Link href={`/dashboard/customers/${membership}`} className="underline">
+              Claim a reward for them
+            </Link>
           </p>
         )}
       </form>
@@ -206,6 +216,13 @@ export default function TillForm({
             <dd className="text-right">−{formatPoints(shown.points_redeemed)}</dd>
             <dt className="font-semibold">After this order</dt>
             <dd className="text-right font-semibold">{formatPoints(shown.points_after)}</dd>
+            {cheapestReward && shown.points_redeemed > 0 && shown.points_after < cheapestReward.points_cost && (
+              <dt role="status" className="col-span-2 mt-3 rounded bg-amber-50 p-2 text-xs text-amber-900">
+                Redeeming leaves {formatPoints(shown.points_after)} points, not enough for {cheapestReward.name} (
+                {formatPoints(cheapestReward.points_cost)} pts). Without redeeming they would have{" "}
+                {formatPoints(shown.points_after + shown.points_redeemed)}.
+              </dt>
+            )}
             <dt className="col-span-2 mt-3 text-xs text-stone-500">
               Most points this bill can take: {formatPoints(shown.max_bill_points)}. Visits after: {shown.visits_after}.
             </dt>
