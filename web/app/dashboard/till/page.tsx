@@ -4,7 +4,17 @@ import TillForm from "./till-form";
 
 export default async function TillPage({ searchParams }: PageProps<"/dashboard/till">) {
   const { supabase, merchant } = await requireStaffMerchant();
-  const members = await listMembers(supabase, merchant.id);
+  const [members, { data: rw }] = await Promise.all([
+    listMembers(supabase, merchant.id),
+    supabase
+      .from("rewards")
+      .select("name, points_cost")
+      .eq("merchant_id", merchant.id)
+      .eq("active", true)
+      .order("points_cost")
+      .limit(1),
+  ]);
+  const cheapest = (rw?.[0] as { name: string; points_cost: number } | undefined) ?? null;
   const sp = await searchParams;
   const preselect = typeof sp.member === "string" ? sp.member : "";
   return (
@@ -21,6 +31,7 @@ export default async function TillPage({ searchParams }: PageProps<"/dashboard/t
         <TillForm
           currency={merchant.currency}
           preselect={preselect}
+          cheapestReward={cheapest}
           members={members.map((m) => ({ id: m.id, label: memberLabel(m), points: m.points_balance }))}
         />
       )}
