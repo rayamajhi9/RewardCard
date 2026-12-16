@@ -67,8 +67,8 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 
 ## Outgoing messages (`web/lib/providers/`)
 
-- `email.ts`: `EmailProvider`. Resend (`RESEND_API_KEY`, `EMAIL_FROM`) when the key is set, otherwise a log-only stand-in that records address and subject only. Sign-in codes still go through Supabase Auth's SMTP, not this.
-- `notifier.ts`: `notifyStaffInvite`, called after `invite_staff` succeeds. The invite is saved either way; the email carries a per-day idempotency key. Links use `SITE_URL`, or the request host.
+- `email.ts`: `EmailProvider`. Resend (`RESEND_API_KEY`, `EMAIL_FROM`) when the key is set, otherwise a log-only stand-in that records a masked address and the subject only. Sign-in codes still go through Supabase Auth's SMTP, not this.
+- `notifier.ts`: `notifyStaffInvite`, called after `invite_staff` succeeds. The invite is saved either way; the email carries a per-day idempotency key. It is sent only when `SITE_URL` is set (links never use the request Host header) and the shop has made at most 20 invites in 24 hours.
 - `sms.ts`: `SmsProvider` interface with a log-only stand-in (no gateway chosen yet).
 - `payments.ts`: `PaymentProvider` interface for Phase 4; nothing calls it.
 

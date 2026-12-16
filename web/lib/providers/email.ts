@@ -45,11 +45,17 @@ export function logEmailProvider(log: (line: string) => void = console.info): Em
   return {
     name: "log",
     async send(email) {
-      // the address and subject only: bodies can hold sign-in links
-      log(`[email:log] to=${email.to} subject=${JSON.stringify(email.subject)}`);
+      // a masked address and the subject only: bodies can hold sign-in links
+      log(`[email:log] to=${maskEmail(email.to)} subject=${JSON.stringify(email.subject)}`);
       return { sent: false, reason: "Email isn't set up (no RESEND_API_KEY)." };
     },
   };
+}
+
+// "sita@example.test" -> "s***@example.test"
+export function maskEmail(address: string): string {
+  const at = address.lastIndexOf("@");
+  return at > 0 ? `${address[0]}***${address.slice(at)}` : "***";
 }
 
 export function emailProvider(env: Record<string, string | undefined> = process.env): EmailProvider {

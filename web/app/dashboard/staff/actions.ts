@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { notifyStaffInvite } from "@/lib/providers/notifier";
 import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
@@ -29,18 +28,27 @@ export async function inviteStaff(_: StaffResult, form: FormData): Promise<Staff
   });
   if (error) return { error: error.message };
   revalidatePath("/dashboard/staff");
-  // the invite is saved either way; the email is a courtesy on top
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  const mail = await notifyStaffInvite({
-    merchantId: merchant.id,
-    email,
-    shop: merchant.name,
-    role: newRole,
-    invitedBy: user.email ?? null,
-    siteUrl: process.env.SITE_URL || `${proto}://${host}`,
-  });
+  // The invite is saved either way; the email is a courtesy on top. It needs
+  // SITE_URL (links never come from the request's Host header) and at most 20 invites from this shop in a day, so the form can't be used
+  // to send mail in bulk from our domain.
+  const siteUrl = process.env.SITE_URL;
+  const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+  const { count } = await supabase
+    .from("staff_invites")
+    .select("id", { count: "exact", head: true })
+    .eq("merchant_id", merchant.id)
+    .gte("created_at", since);
+  const mail =
+    siteUrl && (count ?? 0) <= 20
+      ? await notifyStaffInvite({
+          merchantId: merchant.id,
+          email,
+          shop: merchant.name,
+          role: newRole,
+          invitedBy: user.email ?? null,
+          siteUrl,
+        })
+      : { sent: false as const };
   return mail.sent
     ? { ok: `Invite sent to ${email}. They join when they sign in with that email within 7 days.` }
     : { ok: `Invite saved. Ask ${email} to sign in at this site with that email within 7 days.` };
