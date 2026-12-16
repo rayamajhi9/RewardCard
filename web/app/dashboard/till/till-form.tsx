@@ -1,28 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import { recordOrder, type Quote, type RecordResult } from "./actions";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { commitSale, voidSale, type RewardOption, type SaleQuote, type SaleResult, type VoucherOption } from "./actions";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, formatPoints, toMinor } from "@/lib/money";
-import { CheckCircle2, Loader2, Minus, Plus } from "lucide-react";
+import { CheckCircle2, Loader2, Lock, Search, Ticket, X } from "lucide-react";
 
-type Member = { id: string; label: string; points: number };
+type Member = { id: string; name: string; contact: string; points: number };
+type PointsMode = "none" | "25" | "50" | "max" | "custom";
+type Pick = { reward: string | null; voucher: string | null };
 
-const BASIS_LABEL: Record<string, string> = {
-  lifetime: "Total paid so far",
-  order: "This order's amount",
-  visits: "Visit count",
-};
-
-function localDate() {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return {
-    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
-    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-  };
-}
+const NO_PICK: Pick = { reward: null, voucher: null };
+const MAX = 2147483647;
+const VOUCHER_CODE = /^[0-9a-f]{8}$/i;
+const SHOWN_REWARDS = 4;
 
 function grossToMinor(gross: string): number | null {
   try {
@@ -33,462 +25,728 @@ function grossToMinor(gross: string): number | null {
   }
 }
 
+// a bill number that makes a double tap or a retry safe; staff can type their own
+function newSaleRef() {
+  return `T-${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+}
+
+function localDate() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+}
+
 export default function TillForm({
+  merchantId,
   members,
   currency,
   preselect,
-  cheapestReward,
+  canVoid,
 }: {
+  merchantId: string;
   members: Member[];
   currency: string;
   preselect: string;
-  cheapestReward: { name: string; points_cost: number } | null;
+  canVoid: boolean;
 }) {
-  // The preview asks Supabase directly: one round trip, and no queue behind other
-  // server actions. quote_order checks the caller is staff of the member's shop.
+  // Quotes go straight to Supabase: one round trip per change. quote_sale
+  // checks the caller is staff of the customer's shop.
   const supabase = useMemo(() => createClient(), []);
+  const money = (m: number) => formatMoney(m, currency);
+
   const [search, setSearch] = useState("");
-  const [membership, setMembership] = useState(preselect || members[0]?.id || "");
+  const [membership, setMembership] = useState(preselect);
   const [gross, setGross] = useState("");
-  // Kept as text so staff can clear the box and type a number; empty means 0.
-  const [redeemText, setRedeemText] = useState("");
-  const redeem = Math.max(0, Math.floor(Number(redeemText) || 0));
-  const setRedeem = (n: number) => setRedeemText(n > 0 ? String(n) : "");
-  const [quote, setQuote] = useState<Quote | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
-  // which inputs the preview on screen was worked out for
-  const [answeredKey, setAnsweredKey] = useState("");
-  // null means "now": the server stamps the order when it's saved. Staff open
-  // "Order time" only to back-date a bill. (Filling the clock in on the server
-  // would also show the server's time zone, not the shop's.)
+  const [pick, setPick] = useState<Pick>(NO_PICK);
+  const [lossOk, setLossOk] = useState<string | null>(null); // reward whose lost value staff accepted
+  const [mode, setMode] = useState<PointsMode>("none");
+  const [customText, setCustomText] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [billNo, setBillNo] = useState("");
+  const [saleRef, setSaleRef] = useState(newSaleRef);
   const [when, setWhen] = useState<{ date: string; time: string } | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
+  const [quote, setQuote] = useState<SaleQuote | null>(null);
+  const [answeredKey, setAnsweredKey] = useState("");
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [last, setLast] = useState<{ sale: SaleResult; name: string } | null>(null);
+  const [voidState, setVoidState] = useState<"idle" | "asking" | "done" | string>("idle");
+  const [voiding, startVoiding] = useTransition();
+
+  const searchRef = useRef<HTMLInputElement>(null);
   const grossRef = useRef<HTMLInputElement>(null);
-  const [result, action, pending] = useActionState(async (prev: RecordResult | null, form: FormData) => {
-    const r = await recordOrder(prev, form);
-    if (r.ok) {
-      // clear the bill for the next customer
-      setGross("");
-      setRedeem(0);
-      setQuote(null);
-      setWhen(null);
-      const refInput = formRef.current?.querySelector<HTMLInputElement>("input[name=ref]");
-      if (refInput) refInput.value = "";
-      grossRef.current?.focus();
-    }
-    return r;
-  }, null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q ? members.filter((m) => m.label.toLowerCase().includes(q)) : members;
-  }, [members, search]);
-  const selected = members.find((m) => m.id === membership) ?? null;
-
+  const member = members.find((m) => m.id === membership) ?? null;
   const grossMinor = grossToMinor(gross);
   const grossInvalid = gross.trim() !== "" && grossMinor === null;
-  const ready = Boolean(membership && grossMinor);
-  // Keep the last numbers on screen while a new preview loads, so nothing jumps.
-  const shown = ready ? quote : null;
-  const quoteKey = `${membership}|${grossMinor}|${redeem}`;
+  const ready = Boolean(member && grossMinor);
+
+  // the quote on screen belongs to this customer and bill
+  const shown = ready && quote && quote.membership_id === membership ? quote : null;
+  const rate = shown?.redeem_rate ?? 20;
+  const pickKey = `${pick.reward ?? ""}|${pick.voucher ?? ""}`;
+  // 25% / 50% are of the Max the current reward choice allows
+  const maxForPick = shown && `${shown.reward_id ?? ""}|${shown.voucher_id ?? ""}` === pickKey ? shown.max_points : null;
+  const requested =
+    mode === "none"
+      ? 0
+      : mode === "max"
+        ? MAX
+        : mode === "custom"
+          ? Math.max(0, Math.floor(Number(customText) || 0))
+          : maxForPick === null
+            ? 0
+            : Math.floor((maxForPick * Number(mode)) / 100 / rate) * rate;
+  const quoteKey = `${membership}|${grossMinor}|${pickKey}|${requested}|${nonce}`;
   const quoting = ready && answeredKey !== quoteKey;
 
-  // live preview, debounced; a newer keystroke cancels an older answer
   useEffect(() => {
     if (!ready || !grossMinor) return;
     let cancelled = false;
     const t = setTimeout(async () => {
-      const { data, error } = await supabase.rpc("quote_order", {
+      const { data, error } = await supabase.rpc("quote_sale", {
         p_membership: membership,
         p_gross_minor: grossMinor,
-        p_redeem_points: redeem,
+        p_reward: pick.reward,
+        p_voucher: pick.voucher,
+        p_redeem_points: requested,
       });
       if (cancelled) return;
-      setAnsweredKey(`${membership}|${grossMinor}|${redeem}`);
+      setAnsweredKey(quoteKey);
       if (error) {
-        setQuoteError(error.message);
-        setQuote(null);
+        // a reward that no longer fits this bill: drop it and quote again
+        if (pick.reward || pick.voucher) {
+          setNotice(error.message);
+          setPick(NO_PICK);
+        } else {
+          setQuoteError(error.message);
+        }
       } else {
         setQuoteError(null);
-        setQuote(data as Quote);
+        setQuote(data as SaleQuote);
       }
     }, 150);
     return () => {
       cancelled = true;
       clearTimeout(t);
     };
-  }, [supabase, ready, membership, grossMinor, redeem]);
+  }, [supabase, ready, membership, grossMinor, pick, requested, quoteKey]);
 
-  const maxRedeem = shown ? Math.min(shown.max_bill_points, shown.prior_points + shown.earned_total) : 0;
-  const money = (m: number) => formatMoney(m, currency);
-  const blocker = !membership
-    ? "Choose a customer"
+  // ------------------------------------------------------------ customer
+  const matches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return members.slice(0, 8);
+    const digits = q.replace(/\D/g, "");
+    return members
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          m.contact.toLowerCase().includes(q) ||
+          (digits.length >= 3 && m.contact.replace(/\D/g, "").includes(digits)),
+      )
+      .slice(0, 8);
+  }, [members, search]);
+
+  function choose(id: string, voucher: string | null = null) {
+    setMembership(id);
+    setSearch("");
+    setPick(voucher ? { reward: null, voucher } : NO_PICK);
+    setMode("none");
+    setCustomText("");
+    setNotice(null);
+    setQuoteError(null);
+    setVoidState("idle");
+    requestAnimationFrame(() => grossRef.current?.focus());
+  }
+
+  async function onSearchEnter() {
+    const text = search.trim();
+    if (VOUCHER_CODE.test(text)) {
+      const { data, error } = await supabase.rpc("till_find_voucher", { p_merchant: merchantId, p_code: text });
+      const found = data as { membership_id: string; voucher_id: string; status: string } | null;
+      if (!error && found) {
+        if (found.status === "available") {
+          choose(found.membership_id, found.voucher_id);
+          setNotice(`Voucher ${text.toUpperCase()} applied.`);
+        } else {
+          choose(found.membership_id);
+          setNotice(`Voucher ${text.toUpperCase()} is ${found.status} and can't be used.`);
+        }
+        return;
+      }
+    }
+    if (matches[0]) choose(matches[0].id);
+  }
+
+  function resetSale() {
+    setMembership("");
+    setGross("");
+    setPick(NO_PICK);
+    setLossOk(null);
+    setMode("none");
+    setCustomText("");
+    setShowAll(false);
+    setBillNo("");
+    setSaleRef(newSaleRef());
+    setWhen(null);
+    setQuote(null);
+    setNotice(null);
+    setQuoteError(null);
+    requestAnimationFrame(() => searchRef.current?.focus());
+  }
+
+  // ------------------------------------------------------------ choices
+  function toggleReward(r: RewardOption) {
+    setNotice(null);
+    if (pick.reward === r.id) return setPick(NO_PICK);
+    if (r.status !== "available") return;
+    if (r.value_lost_minor > 0 && lossOk !== r.id) return setLossOk(r.id); // second tap applies it
+    setPick({ reward: r.id, voucher: null });
+  }
+  function toggleVoucher(v: VoucherOption) {
+    setNotice(null);
+    setPick(pick.voucher === v.id ? NO_PICK : { reward: null, voucher: v.id });
+  }
+
+  const rewards = useMemo(() => {
+    if (!shown) return [];
+    const order = { available: 0, locked: 1, min_bill: 2, bill_too_small: 3, out_of_stock: 4 } as const;
+    const valuePerPoint = (r: RewardOption) => r.discount_minor / r.points_cost;
+    return [...shown.rewards].sort(
+      (a, b) => order[a.status] - order[b.status] || valuePerPoint(b) - valuePerPoint(a) || a.points_cost - b.points_cost,
+    );
+  }, [shown]);
+  const bestValue = rewards.find((r) => r.status === "available" && r.discount_minor > 0)?.id ?? null;
+  const visibleRewards = showAll ? rewards : rewards.slice(0, SHOWN_REWARDS);
+
+  // ------------------------------------------------------------ confirm
+  const blocker = !member
+    ? "Find the customer first"
     : !gross.trim()
       ? "Enter the bill amount"
       : grossInvalid
-        ? "Bill amount isn't a valid number"
-        : null;
+        ? "The bill amount isn't a valid number"
+        : quoteError
+          ? quoteError
+          : null;
+  const canConfirm = !blocker && Boolean(shown) && !quoting && !saving;
+
+  function confirm() {
+    if (!canConfirm || !shown || !member || !grossMinor) return;
+    const name = member.name;
+    startSaving(async () => {
+      const r = await commitSale({
+        membership,
+        grossMinor,
+        ref: billNo.trim() || saleRef,
+        reward: pick.reward,
+        voucher: pick.voucher,
+        redeem: shown.points_redeemed,
+        quoteHash: shown.quote_hash,
+        date: when?.date,
+        time: when?.time,
+      });
+      if (r.stale) {
+        setNotice(r.error ?? null);
+        setNonce((n) => n + 1);
+      } else if (r.error) {
+        setNotice(r.error);
+      } else if (r.ok) {
+        setLast({ sale: r.ok, name });
+        setVoidState("idle");
+        resetSale();
+      }
+    });
+  }
+
+  function onVoid() {
+    if (!last) return;
+    if (voidState !== "asking") return setVoidState("asking");
+    startVoiding(async () => {
+      const r = await voidSale(last.sale.order_id);
+      setVoidState(r.error ?? "done");
+    });
+  }
+
+  const readback = shown ? readBack(shown, money) : null;
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-      <form ref={formRef} action={action} className="card flex flex-col gap-5">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="label">Customer</legend>
-          <input
-            id="search"
-            type="search"
-            aria-label="Search customers"
-            className="input"
-            placeholder="Search name, email or phone"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {filtered.length === 0 ? (
-            <p className="rounded-[var(--radius-control)] border border-dashed border-line-input p-3 text-sm text-muted">
-              No customer matches “{search}”.{" "}
-              <Link href="/dashboard/customers" className="underline">
-                Add one
-              </Link>
-            </p>
-          ) : (
-            <select
-              name="membership"
-              aria-label="Customer"
-              className="input"
-              value={membership}
-              onChange={(e) => setMembership(e.target.value)}
-              size={Math.min(6, Math.max(2, filtered.length))}
-            >
-              {filtered.map((m) => (
-                <option key={m.id} value={m.id} className="rounded px-1 py-1">
-                  {m.label} ({formatPoints(m.points)} pts)
-                </option>
-              ))}
-            </select>
-          )}
-          {selected && (
-            <p className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] bg-accent-soft px-3 py-2 text-sm">
-              <span className="truncate font-medium text-ink">{selected.label}</span>
-              <span className="shrink-0 tabular-nums text-muted">{formatPoints(selected.points)} pts</span>
-            </p>
-          )}
-        </fieldset>
+    <div className="flex flex-col gap-4">
+      {last && <LastSale last={last} money={money} canVoid={canVoid} voidState={voidState} voiding={voiding} onVoid={onVoid} />}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        {/* ---------------------------------------------------- who */}
+        <section aria-label="Customer and bill" className="flex flex-col gap-4">
+          {!member ? (
+            <div className="card flex flex-col gap-3">
+              <label className="label" htmlFor="till-search">
+                Customer
+              </label>
+              <div className="relative">
+                <Search aria-hidden size={16} className="pointer-events-none absolute left-3 top-3 text-subtle" />
+                <input
+                  ref={searchRef}
+                  id="till-search"
+                  type="search"
+                  autoFocus
+                  autoComplete="off"
+                  className="input pl-9"
+                  placeholder="Scan QR or voucher, or type phone / name"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void onSearchEnter();
+                    }
+                  }}
+                />
+              </div>
+              {matches.length === 0 ? (
+                <p className="rounded-[var(--radius-control)] border border-dashed border-line-input p-3 text-sm text-muted">
+                  No customer matches “{search}”.{" "}
+                  <Link href="/dashboard/customers" className="underline">
+                    Add one
+                  </Link>
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1" aria-label="Matching customers">
+                  {matches.map((m, i) => (
+                    <li key={m.id}>
+                      <button
+                        type="button"
+                        onClick={() => choose(m.id)}
+                        className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left text-sm hover:bg-surface-muted active:bg-line ${
+                          i === 0 && search ? "bg-accent-soft" : ""
+                        }`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-ink">{m.name}</span>
+                          <span className="block truncate text-xs text-subtle">{m.contact}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-muted">{formatPoints(m.points)} pts</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {search && matches[0] && <p className="text-xs text-subtle">Enter picks the first match.</p>}
+            </div>
+          ) : (
+            <div className="card flex flex-col gap-1">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold text-ink">{member.name}</p>
+                  <p className="truncate text-xs text-subtle">{member.contact}</p>
+                </div>
+                <button type="button" className="btn-quiet min-h-8 px-2 text-xs" onClick={resetSale}>
+                  <X aria-hidden size={14} /> Change
+                </button>
+              </div>
+              <p className="mt-2 text-4xl font-semibold tabular-nums text-ink">
+                {formatPoints(shown?.prior_points ?? member.points)} <span className="text-lg font-medium text-muted">pts</span>
+              </p>
+            </div>
+          )}
+
+          <div className="card">
             <label className="label" htmlFor="gross">
               Bill amount ({currency})
             </label>
             <input
               ref={grossRef}
               id="gross"
-              name="gross"
               inputMode="decimal"
               autoComplete="off"
-              required
               aria-invalid={grossInvalid || undefined}
-              className="input text-base font-medium tabular-nums aria-[invalid]:border-danger"
+              disabled={!member}
+              className="input min-h-14 text-2xl font-semibold tabular-nums aria-[invalid]:border-danger"
               placeholder="0.00"
               value={gross}
-              onChange={(e) => setGross(e.target.value)}
+              onChange={(e) => setGross(e.target.value.replace(/[^0-9.,]/g, ""))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  confirmRef.current?.focus();
+                }
+              }}
             />
+            <p className="mt-2 text-xs text-subtle">Enter moves to Confirm.</p>
+            <details className="mt-3 text-sm">
+              <summary className="cursor-pointer select-none py-1 text-muted hover:text-ink">
+                Bill no. and time <span className="text-subtle">· optional</span>
+              </summary>
+              <div className="mt-2 grid gap-3">
+                <div>
+                  <label className="label" htmlFor="ref">
+                    Bill no. / note
+                  </label>
+                  <input
+                    id="ref"
+                    className="input"
+                    placeholder="From the POS"
+                    autoComplete="off"
+                    value={billNo}
+                    onChange={(e) => setBillNo(e.target.value)}
+                  />
+                </div>
+                {when ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="label" htmlFor="date">
+                        Order date
+                      </label>
+                      <input id="date" type="date" className="input" value={when.date} onChange={(e) => setWhen({ ...when, date: e.target.value })} />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor="time">
+                        Time
+                      </label>
+                      <input id="time" type="time" className="input" value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} />
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="btn-quiet justify-self-start" onClick={() => setWhen(localDate())}>
+                    Back-date this bill
+                  </button>
+                )}
+              </div>
+            </details>
           </div>
-          <div>
-            <label className="label" htmlFor="ref">
-              Bill no. / note
-            </label>
-            <input id="ref" name="ref" className="input" placeholder="Optional" autoComplete="off" />
-          </div>
-        </div>
+        </section>
 
-        <div>
-          <label className="label" htmlFor="redeem">
-            Points to redeem{" "}
-            {shown && (
-              <span className="normal-case">
-                · {shown.redeem_rate} pts = {money(100)}
+        {/* ---------------------------------------------------- choices */}
+        <section aria-labelledby="choices-title" aria-busy={quoting} className="card flex flex-col gap-5">
+          <div className="flex items-center justify-between">
+            <h2 id="choices-title" className="font-semibold">
+              Use points today?
+            </h2>
+            {quoting && (
+              <span className="flex items-center gap-1.5 text-xs text-subtle">
+                <Loader2 aria-hidden size={14} className="animate-spin motion-reduce:animate-none" /> Updating
               </span>
             )}
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-stretch">
-              <button
-                type="button"
-                className="btn-quiet rounded-r-none px-2.5"
-                aria-label="Fewer points"
-                disabled={redeem <= 0}
-                onClick={() => setRedeem(redeem - stepFor(redeem))}
-              >
-                <Minus aria-hidden size={16} />
-              </button>
-              <input
-                id="redeem"
-                name="redeem"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="off"
-                placeholder="0"
-                aria-describedby="redeem-help"
-                className="input w-28 rounded-none border-x-0 text-center tabular-nums"
-                value={redeemText}
-                onChange={(e) => setRedeemText(e.target.value.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, ""))}
-                onFocus={(e) => e.target.select()}
-                onBlur={() => maxRedeem > 0 && redeem > maxRedeem && setRedeem(maxRedeem)}
-              />
-              <button
-                type="button"
-                className="btn-quiet rounded-l-none px-2.5"
-                aria-label="More points"
-                disabled={maxRedeem > 0 && redeem >= maxRedeem}
-                onClick={() =>
-                  setRedeem(maxRedeem > 0 ? Math.min(maxRedeem, redeem + stepFor(redeem)) : redeem + stepFor(redeem))
-                }
-              >
-                <Plus aria-hidden size={16} />
-              </button>
-            </div>
-            <button type="button" className="btn-quiet" disabled={redeem === 0} onClick={() => setRedeem(0)}>
-              None
-            </button>
-            <button type="button" className="btn-quiet" disabled={!maxRedeem} onClick={() => setRedeem(maxRedeem)}>
-              Max ({formatPoints(maxRedeem)})
-            </button>
           </div>
-          {maxRedeem > 0 && redeem > maxRedeem && (
-            <p role="alert" className="mt-1 text-xs text-danger">
-              This bill can take at most {formatPoints(maxRedeem)} points.
+
+          {notice && (
+            <p role="status" className="rounded-[var(--radius-control)] bg-warning-soft p-3 text-sm text-warning">
+              {notice}
             </p>
           )}
-          <p id="redeem-help" className="mt-1 text-xs text-subtle">
-            Points spent here come off this bill. Leave it at 0 if the customer is saving for a reward.
-          </p>
-        </div>
 
-        <details
-          className="text-sm"
-          onToggle={(e) => {
-            if (e.currentTarget.open && !when) setWhen(localDate());
-          }}
-        >
-          <summary className="min-h-10 cursor-pointer select-none py-2 text-muted hover:text-ink">
-            Order time: {when ? `${when.date} ${when.time}` : "now"} <span className="text-subtle">· change</span>
-          </summary>
-          {when && (
-            <div className="mt-1 grid grid-cols-2 gap-3">
-              <div>
-                <label className="label" htmlFor="date">
-                  Order date
-                </label>
-                <input
-                  id="date"
-                  name="date"
-                  type="date"
-                  className="input"
-                  value={when.date}
-                  onChange={(e) => setWhen({ ...when, date: e.target.value })}
-                />
+          {!shown ? (
+            quoting ? (
+              <div className="flex flex-col gap-3" aria-hidden>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="skeleton h-24" />
+                  <div className="skeleton h-24" />
+                  <div className="skeleton h-24" />
+                </div>
+                <div className="skeleton h-10" />
               </div>
+            ) : (
+              <p className="rounded-[var(--radius-control)] border border-dashed border-line-input p-4 text-sm text-muted">
+                {!member ? "Find the customer, then enter the bill. Their rewards show here." : "Enter the bill to see what they can use."}
+              </p>
+            )
+          ) : (
+            <div className={`flex flex-col gap-5 transition-opacity ${quoting ? "opacity-60" : ""}`}>
+              {(shown.vouchers.length > 0 || rewards.length > 0) && (
+                <div>
+                  <h3 className="label">Rewards · one per bill</h3>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {shown.vouchers.map((v) => (
+                      <VoucherCard key={v.id} v={v} selected={pick.voucher === v.id} money={money} onClick={() => toggleVoucher(v)} />
+                    ))}
+                    {visibleRewards.map((r) => (
+                      <RewardCard
+                        key={r.id}
+                        r={r}
+                        selected={pick.reward === r.id}
+                        best={r.id === bestValue}
+                        askingLoss={lossOk === r.id && pick.reward !== r.id}
+                        money={money}
+                        onClick={() => toggleReward(r)}
+                      />
+                    ))}
+                  </div>
+                  {rewards.length > SHOWN_REWARDS && (
+                    <button type="button" className="mt-2 text-sm text-muted underline" onClick={() => setShowAll(!showAll)}>
+                      {showAll ? "Fewer rewards" : `More rewards (${rewards.length - SHOWN_REWARDS})`}
+                    </button>
+                  )}
+                  {shown.expired.length > 0 && (
+                    <details className="mt-2 text-xs text-subtle">
+                      <summary className="cursor-pointer select-none">Expired ({shown.expired.length})</summary>
+                      <ul className="mt-1 flex flex-col gap-0.5">
+                        {shown.expired.map((x) => (
+                          <li key={x.code}>
+                            {x.name} · {x.code} · expired {new Date(x.expires_at).toLocaleDateString()}
+                            {x.points_returned ? " · points returned" : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+              )}
+
               <div>
-                <label className="label" htmlFor="time">
-                  Time
-                </label>
-                <input
-                  id="time"
-                  name="time"
-                  type="time"
-                  className="input"
-                  value={when.time}
-                  onChange={(e) => setWhen({ ...when, time: e.target.value })}
-                />
+                <h3 className="label">
+                  Points discount <span className="normal-case">· {rate} pts = {money(100)}</span>
+                </h3>
+                <div role="radiogroup" aria-label="Points to spend" className="grid grid-cols-5 overflow-hidden rounded-[var(--radius-control)] border border-line-input">
+                  {(["none", "25", "50", "max", "custom"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      role="radio"
+                      aria-checked={mode === m}
+                      disabled={m !== "none" && m !== "custom" && shown.max_points === 0}
+                      onClick={() => setMode(m)}
+                      className={`min-h-11 border-l border-line-input text-sm first:border-l-0 transition-colors active:bg-line disabled:opacity-40 ${
+                        mode === m ? "bg-accent-soft font-semibold text-ink shadow-[inset_0_0_0_2px_var(--color-accent)]" : "bg-surface text-ink hover:bg-surface-muted"
+                      }`}
+                    >
+                      {m === "none" ? "None" : m === "max" ? "Max" : m === "custom" ? "Custom" : `${m}%`}
+                    </button>
+                  ))}
+                </div>
+                {mode === "custom" && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      aria-label="Points to spend"
+                      inputMode="numeric"
+                      autoFocus
+                      autoComplete="off"
+                      className="input w-32 tabular-nums"
+                      placeholder="0"
+                      value={customText}
+                      onChange={(e) => setCustomText(e.target.value.replace(/[^0-9]/g, "").replace(/^0+(?=\d)/, ""))}
+                    />
+                    <span className="text-sm text-muted">pts</span>
+                  </div>
+                )}
+                <p className="mt-2 text-xs text-subtle">
+                  {shown.max_points > 0
+                    ? `Max = ${formatPoints(shown.max_points)} pts = ${money(shown.max_points_discount_minor)} off${
+                        shown.reward_cost ? " (after the reward)" : ""
+                      }. Spent in whole ${currency === "NPR" ? "rupees" : "units"}.`
+                    : `Not enough points for a discount on this bill (${rate} pts = ${money(100)}).`}
+                  {mode === "custom" && requested > shown.points_redeemed && ` ${formatPoints(requested)} is more than this bill takes.`}
+                </p>
               </div>
             </div>
           )}
-        </details>
+        </section>
+      </div>
 
-        {/* The total sits right above the button on phones, where the preview card is off screen. */}
-        <div className="flex items-baseline justify-between border-t border-line pt-4 lg:hidden" aria-hidden>
-          <span className="text-sm text-muted">
-            To pay
-            {shown && <span className="text-success"> · earns +{formatPoints(shown.earned_total)} pts</span>}
-          </span>
-          <span className={`text-xl font-semibold tabular-nums transition-opacity ${quoting ? "opacity-50" : ""}`}>
-            {shown ? money(shown.net_minor) : "—"}
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-2">
+      {/* ---------------------------------------------------- outcome */}
+      <section
+        aria-label="Total and confirm"
+        className="sticky bottom-[calc(env(safe-area-inset-bottom)+4.25rem)] z-10 rounded-[var(--radius-card)] border border-line bg-surface-muted p-3 sm:p-4 shadow-[var(--shadow-card)] lg:bottom-4"
+      >
+        <div className="flex flex-col gap-2 sm:gap-3 lg:flex-row lg:items-center">
+          <div className={`flex min-w-0 flex-1 flex-col gap-2 transition-opacity ${quoting ? "opacity-60" : ""}`}>
+            <p className="hidden text-sm text-ink sm:block" aria-live="polite">
+              {readback ?? <span className="text-muted">{blocker ?? "Working out the bill…"}</span>}
+            </p>
+            {shown && (
+              <dl className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+                <Figure label="Bill" value={money(shown.gross_minor)} wide />
+                {shown.reward_discount_minor > 0 && <Figure label="Reward" value={`−${money(shown.reward_discount_minor)}`} />}
+                {shown.points_discount_minor > 0 && <Figure label="Points" value={`−${money(shown.points_discount_minor)}`} />}
+                <Figure label="Pay" value={money(shown.net_minor)} big />
+                <Figure label="Earns" value={`+${formatPoints(shown.earned_total)} pts`} />
+                <Figure label="Balance after" value={`${formatPoints(shown.points_after)} pts`} wide />
+              </dl>
+            )}
+            {shown && shown.value_lost_minor > 0 && (
+              <p className="text-xs text-warning">The reward is worth {money(shown.value_lost_minor)} more than the bill; that part is lost.</p>
+            )}
+            {shown && shown.unlocks.length > 0 && (
+              <p className="text-xs text-success">After this visit: unlocks {shown.unlocks.map((u) => u.name).join(", ")}.</p>
+            )}
+          </div>
           <button
-            className="btn min-h-12 text-base"
-            disabled={pending || Boolean(blocker)}
-            aria-describedby="record-hint"
+            ref={confirmRef}
+            type="button"
+            className="btn min-h-12 w-full text-base sm:min-h-14 lg:w-56"
+            disabled={!canConfirm}
+            onClick={confirm}
           >
-            {pending ? (
+            {saving ? (
               <>
                 <Loader2 aria-hidden size={18} className="animate-spin motion-reduce:animate-none" /> Saving…
               </>
             ) : (
-              <>
-                Record order
-                {shown && !quoting && <span className="hidden lg:inline">· {money(shown.net_minor)}</span>}
-              </>
+              <>Confirm{shown && !quoting ? ` · ${money(shown.net_minor)}` : ""}</>
             )}
           </button>
-          <p id="record-hint" className="text-center text-xs text-subtle" aria-live="polite">
-            {blocker ?? (pending ? "Saving the order…" : "Points are worked out again when you save.")}
-          </p>
         </div>
-
-        {result?.error && (
-          <p
-            role="alert"
-            className="rounded-[var(--radius-control)] border border-danger/30 bg-danger/5 p-3 text-sm text-danger"
-          >
-            {result.error}
-          </p>
-        )}
-        {result?.ok && !pending && (
-          <div role="status" className="flex gap-3 rounded-[var(--radius-control)] bg-accent-soft p-3 text-sm text-ink">
-            <CheckCircle2 aria-hidden size={20} className="mt-0.5 shrink-0 text-success" />
-            <p>
-              <span className="font-medium">Saved {result.ok.ref}.</span> Paid {money(result.ok.quote.net_minor)},{" "}
-              {formatPoints(result.ok.quote.earned_total)} points earned
-              {result.ok.quote.points_redeemed > 0 && `, ${formatPoints(result.ok.quote.points_redeemed)} redeemed`}.{" "}
-              <Link href={`/dashboard/customers/${membership}`} className="font-medium underline">
-                Claim a reward for them
-              </Link>
-            </p>
-          </div>
-        )}
-      </form>
-
-      <BillPreview
-        shown={shown}
-        quoting={quoting}
-        quoteError={quoteError}
-        hasGross={Boolean(grossMinor)}
-        money={money}
-        cheapestReward={cheapestReward}
-      />
+      </section>
     </div>
   );
 }
 
-function BillPreview({
-  shown,
-  quoting,
-  quoteError,
-  hasGross,
-  money,
-  cheapestReward,
-}: {
-  shown: Quote | null;
-  quoting: boolean;
-  quoteError: string | null;
-  hasGross: boolean;
-  money: (m: number) => string;
-  cheapestReward: { name: string; points_cost: number } | null;
-}) {
-  const short = shown && cheapestReward && shown.points_redeemed > 0 && shown.points_after < cheapestReward.points_cost;
+function readBack(q: SaleQuote, money: (m: number) => string) {
+  const used = [q.reward_name, q.points_redeemed > 0 ? `${formatPoints(q.points_redeemed)} pts off` : null].filter(Boolean);
+  const head = used.length ? `${used.join(" + ")}: pay` : "No points used: pay";
+  return `${head} ${money(q.net_minor)}, earn ${formatPoints(q.earned_total)} pts, balance after ${formatPoints(q.points_after)} pts.`;
+}
+
+// "wide" figures only show from tablet width up, so the bar stays short on phones
+function Figure({ label, value, big, wide }: { label: string; value: string; big?: boolean; wide?: boolean }) {
   return (
-    <section
-      aria-labelledby="preview-title"
-      aria-busy={quoting}
-      className="card flex flex-col gap-4 lg:sticky lg:top-6"
-    >
-      <div className="flex items-center justify-between">
-        <h2 id="preview-title" className="font-semibold">
-          Bill preview
-        </h2>
-        {quoting && (
-          <span className="flex items-center gap-1.5 text-xs text-subtle">
-            <Loader2 aria-hidden size={14} className="animate-spin motion-reduce:animate-none" /> Updating
-          </span>
-        )}
-      </div>
-
-      {quoteError && (
-        <p role="alert" className="text-sm text-danger">
-          {quoteError}
-        </p>
-      )}
-
-      {!shown ? (
-        quoting ? (
-          <div className="flex flex-col gap-3" aria-hidden>
-            <div className="skeleton h-16" />
-            <div className="skeleton h-4 w-2/3" />
-            <div className="skeleton h-4 w-1/2" />
-            <div className="skeleton h-4 w-3/5" />
-          </div>
-        ) : (
-          <p className="rounded-[var(--radius-control)] border border-dashed border-line-input p-4 text-sm text-muted">
-            {hasGross ? "Choose a customer to see the bill." : "Enter the bill amount to see what they pay and earn."}
-          </p>
-        )
-      ) : (
-        <div className={`flex flex-col gap-4 transition-opacity ${quoting ? "opacity-60" : ""}`}>
-          <div className="rounded-[var(--radius-control)] bg-surface-muted p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-subtle">To pay</p>
-            <p className="mt-1 text-3xl font-semibold tabular-nums text-ink">{money(shown.net_minor)}</p>
-            <p className="mt-1 text-sm font-medium text-success">Earns +{formatPoints(shown.earned_total)} pts</p>
-          </div>
-
-          <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums">
-            <dt className="text-muted">Bill amount</dt>
-            <dd className="text-right">{money(shown.gross_minor)}</dd>
-            <dt className="text-muted">Points discount ({formatPoints(shown.points_redeemed)} pts)</dt>
-            <dd className="text-right">−{money(shown.discount_minor)}</dd>
-          </dl>
-
-          <div className="border-t border-line pt-4">
-            <h3 className="label">Points</h3>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm tabular-nums">
-              <dt className="text-muted">Before this order</dt>
-              <dd className="text-right">{formatPoints(shown.prior_points)}</dd>
-              {Object.entries(shown.earned).map(([k, v]) => (
-                <Earned key={k} label={BASIS_LABEL[k] ?? "Points per amount"} points={v.points} />
-              ))}
-              {shown.points_redeemed > 0 && (
-                <>
-                  <dt className="text-muted">Redeemed</dt>
-                  <dd className="text-right text-danger">−{formatPoints(shown.points_redeemed)}</dd>
-                </>
-              )}
-              <div className="col-span-2 border-t border-line" />
-              <dt className="font-semibold">After this order</dt>
-              <dd className="text-right font-semibold">{formatPoints(shown.points_after)}</dd>
-            </dl>
-          </div>
-
-          {short && (
-            <p role="status" className="rounded-[var(--radius-control)] bg-warning-soft p-3 text-xs text-warning">
-              Redeeming leaves {formatPoints(shown.points_after)} points, not enough for {cheapestReward!.name} (
-              {formatPoints(cheapestReward!.points_cost)} pts). Without redeeming they would have{" "}
-              {formatPoints(shown.points_after + shown.points_redeemed)}.
-            </p>
-          )}
-
-          <p className="text-xs text-subtle">
-            Most points this bill can take: {formatPoints(shown.max_bill_points)}. Visit number after this order:{" "}
-            {shown.visits_after}.
-          </p>
-        </div>
-      )}
-    </section>
+    <div className={wide ? "hidden flex-col sm:flex" : "flex flex-col"}>
+      <dt className="text-xs text-subtle">{label}</dt>
+      <dd className={big ? "text-2xl font-semibold text-ink" : "text-base font-semibold text-ink"}>{value}</dd>
+    </div>
   );
 }
 
-// +/- buttons move in sensible jumps: 10 at a time, 100 once past 1,000.
-function stepFor(n: number) {
-  return n >= 1000 ? 100 : 10;
+function RewardCard({
+  r,
+  selected,
+  best,
+  askingLoss,
+  money,
+  onClick,
+}: {
+  r: RewardOption;
+  selected: boolean;
+  best: boolean;
+  askingLoss: boolean;
+  money: (m: number) => string;
+  onClick: () => void;
+}) {
+  const usable = r.status === "available";
+  const why =
+    r.status === "locked"
+      ? `Needs ${formatPoints(r.needs)} more`
+      : r.status === "out_of_stock"
+        ? "Out of stock"
+        : r.status === "min_bill"
+          ? `Bill of ${money(r.min_bill_minor ?? 0)} or more`
+          : r.status === "bill_too_small"
+            ? "Bill smaller than the reward"
+            : null;
+  return (
+    <button
+      type="button"
+      aria-pressed={selected}
+      disabled={!usable && !selected}
+      onClick={onClick}
+      className={`flex min-h-28 flex-col items-start gap-1 rounded-[var(--radius-control)] border p-3 text-left text-sm transition-[background-color,transform] duration-100 active:translate-y-px disabled:cursor-not-allowed ${
+        selected
+          ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--color-accent)]"
+          : usable
+            ? "border-line-input bg-surface hover:bg-surface-muted"
+            : "border-dashed border-line-input bg-surface text-muted"
+      }`}
+    >
+      <span className="flex w-full items-start justify-between gap-2">
+        <span className="font-semibold text-ink">{r.name}</span>
+        {!usable && <Lock aria-hidden size={14} className="mt-0.5 shrink-0 text-subtle" />}
+      </span>
+      <span className="tabular-nums text-muted">
+        {formatPoints(r.points_cost)} pts{r.discount_minor > 0 ? ` · ${money(r.discount_minor)} off` : ""}
+      </span>
+      {why && <span className="text-xs text-subtle">{why}</span>}
+      {usable && r.unlocked_by_visit && <span className="text-xs font-medium text-success">Unlocked by this visit</span>}
+      {usable && best && !selected && <span className="text-xs text-subtle">Best value</span>}
+      {askingLoss && (
+        <span className="text-xs font-medium text-warning">
+          {money(r.value_lost_minor)} of its value is lost on this bill. Tap again to use it.
+        </span>
+      )}
+      {selected && <span className="mt-auto text-xs font-semibold text-ink">Selected · tap to remove</span>}
+    </button>
+  );
 }
 
-function Earned({ label, points }: { label: string; points: number }) {
+function VoucherCard({
+  v,
+  selected,
+  money,
+  onClick,
+}: {
+  v: VoucherOption;
+  selected: boolean;
+  money: (m: number) => string;
+  onClick: () => void;
+}) {
   return (
-    <>
-      <dt className="text-muted">+ {label}</dt>
-      <dd className="text-right text-success">+{formatPoints(points)}</dd>
-    </>
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onClick}
+      className={`flex min-h-28 flex-col items-start gap-1 rounded-[var(--radius-control)] border p-3 text-left text-sm transition-[background-color,transform] duration-100 active:translate-y-px ${
+        selected ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--color-accent)]" : "border-line-input bg-surface hover:bg-surface-muted"
+      }`}
+    >
+      <span className="flex items-center gap-1.5 font-semibold text-ink">
+        <Ticket aria-hidden size={14} /> {v.name}
+      </span>
+      <span className="text-muted">
+        Voucher {v.code}
+        {v.discount_minor > 0 ? ` · ${money(v.discount_minor)} off` : ""}
+      </span>
+      <span className="text-xs text-success">Already paid for with points</span>
+      {selected && <span className="mt-auto text-xs font-semibold text-ink">Selected · tap to remove</span>}
+    </button>
+  );
+}
+
+function LastSale({
+  last,
+  money,
+  canVoid,
+  voidState,
+  voiding,
+  onVoid,
+}: {
+  last: { sale: SaleResult; name: string };
+  money: (m: number) => string;
+  canVoid: boolean;
+  voidState: string;
+  voiding: boolean;
+  onVoid: () => void;
+}) {
+  const s = last.sale;
+  if (voidState === "done")
+    return (
+      <p role="status" className="rounded-[var(--radius-control)] bg-surface-muted p-3 text-sm text-ink">
+        Bill {s.external_ref} for {last.name} was voided. Their points are back to what they were.
+      </p>
+    );
+  const used = [s.reward_name, s.points_redeemed > 0 ? `${formatPoints(s.points_redeemed)} pts` : null].filter(Boolean);
+  return (
+    <div role="status" className="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] bg-accent-soft p-3 text-sm text-ink">
+      <CheckCircle2 aria-hidden size={20} className="shrink-0 text-success" />
+      <p className="min-w-0 flex-1">
+        <span className="font-medium">
+          {s.duplicate ? "Already saved" : "Saved"} {s.external_ref}.
+        </span>{" "}
+        {last.name} paid {money(s.net_minor)}
+        {used.length > 0 && `, used ${used.join(" + ")}`}, earned {formatPoints(s.earned_total)} pts. Balance now{" "}
+        <span className="font-semibold tabular-nums">{formatPoints(s.points_after)} pts</span>.
+        {s.unlocks && s.unlocks.length > 0 && (
+          <span className="font-medium text-success"> Unlocked: {s.unlocks.map((u) => u.name).join(", ")}.</span>
+        )}
+        {voidState !== "idle" && voidState !== "asking" && <span className="block text-danger">{voidState}</span>}
+      </p>
+      {canVoid && (
+        <button type="button" className="btn-quiet min-h-9 text-xs" disabled={voiding} onClick={onVoid}>
+          {voiding ? "Voiding…" : voidState === "asking" ? "Tap again to void" : "Void bill"}
+        </button>
+      )}
+    </div>
   );
 }

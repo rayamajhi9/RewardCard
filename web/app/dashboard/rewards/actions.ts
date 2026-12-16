@@ -20,11 +20,17 @@ function parse(form: FormData) {
   } else if (kind === "amount_off") {
     value = toMinor(valueRaw);
     if (value <= 0) throw new Error("Enter the amount off.");
+  } else if (valueRaw) {
+    // a free item's menu price: the till takes it off the bill
+    value = toMinor(valueRaw);
+    if (value <= 0) value = null;
   }
+  const minBillRaw = String(form.get("min_bill") ?? "").trim();
+  const min_bill_minor = minBillRaw ? toMinor(minBillRaw) || null : null;
   if (!name) throw new Error("Give the reward a name.");
   if (!(points > 0)) throw new Error("Points needed must be more than 0.");
   if (stock !== null && !(stock >= 0)) throw new Error("Stock must be 0 or more, or empty for unlimited.");
-  return { name, description, kind, value, points_cost: points, stock };
+  return { name, description, kind, value, points_cost: points, stock, min_bill_minor };
 }
 
 export async function saveReward(_: string | null, form: FormData): Promise<string | null> {
