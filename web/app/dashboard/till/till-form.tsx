@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { quoteOrder, recordOrder, type Quote, type RecordResult } from "./actions";
 import { formatMoney, formatPoints } from "@/lib/money";
@@ -184,7 +185,10 @@ export default function TillForm({
         {result?.ok && (
           <p className="text-sm text-emerald-800">
             Saved {result.ok.ref}: {formatPoints(result.ok.quote.earned_total)} points earned,{" "}
-            {formatPoints(result.ok.quote.points_redeemed)} redeemed, paid {money(result.ok.quote.net_minor)}.
+            {formatPoints(result.ok.quote.points_redeemed)} redeemed, paid {money(result.ok.quote.net_minor)}.{" "}
+            <Link href={`/dashboard/customers/${membership}`} className="underline">
+              Claim a reward for them
+            </Link>
           </p>
         )}
       </form>

@@ -13,3 +13,22 @@ export async function addCustomer(_: string | null, form: FormData): Promise<str
   revalidatePath("/dashboard/customers");
   return "Added.";
 }
+
+// Staff claim a reward for a customer at the counter. The voucher it makes is
+// the same one the customer would get by claiming it themselves.
+export async function giveReward(
+  _: { error?: string; code?: string } | null,
+  form: FormData,
+): Promise<{ error?: string; code?: string }> {
+  const { supabase } = await requireStaffMerchant();
+  const membership = String(form.get("membership") ?? "");
+  const { data: id, error } = await supabase.rpc("redeem_reward", {
+    p_membership: membership,
+    p_reward: String(form.get("reward") ?? ""),
+  });
+  if (error) return { error: error.message === "not enough points" ? "Not enough points for this reward." : error.message };
+  const { data } = await supabase.from("redemptions").select("claim_code").eq("id", id as string).maybeSingle();
+  revalidatePath(`/dashboard/customers/${membership}`);
+  revalidatePath("/dashboard/vouchers");
+  return { code: data?.claim_code ?? undefined };
+}
