@@ -1,6 +1,6 @@
 # Phase 2 report: multi-tenant merchant foundation
 
-Status: built and tested, **waiting for the owner's approval** before Phase 3 starts.
+Status: approved by the owner on 2026-12-16 ("Approve as built", including the 1-day backdating rule).
 
 ## What shipped (PRs, migrations to run on hosted DB)
 
