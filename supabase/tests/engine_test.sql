@@ -17,6 +17,7 @@ $$;
 set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000a1');
 select lives_ok($$ select create_merchant('Proto Cafe', 'proto-cafe', 'USD') $$, 'owner creates a merchant');
+select activate_merchant(id) from merchants where slug = 'proto-cafe';
 select throws_ok($$ select join_merchant('proto-cafe') $$, null, 'the owner cannot join their own program');
 select is((select count(*)::int from memberships), 0, 'so no "Unnamed" member is created for the owner');
 select is((select count(*)::int from earning_rules), 13, 'default rules from the prototype are seeded');

@@ -37,6 +37,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/orders` | staff | Order ledger with filters, voided flag |
 | `/dashboard/rules` | staff (writes: owner/manager via RLS) | Three bracket ladders + welcome bonus |
 | `/dashboard/rewards` | owner/manager | Reward catalogue |
+| `/dashboard/settings` | owner/admin | Business details, card branding, programme limits, open a draft shop |
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
 | `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |

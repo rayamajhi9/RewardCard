@@ -26,7 +26,7 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   const { slug } = await params;
   const { supabase, merchant, user, staff, me, membership } = await getMemberContext(slug);
   const money = (m: number) => formatMoney(m, merchant.currency);
-  const shell = (body: React.ReactNode) => <Shell name={merchant.name}>{body}</Shell>;
+  const shell = (body: React.ReactNode) => <Shell name={merchant.name} logo={merchant.logo_url}>{body}</Shell>;
 
   if (!user) {
     return shell(
@@ -108,7 +108,7 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
   const endDay = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: merchant.timezone });
 
   return (
-    <MemberShell name={merchant.name} slug={slug} active="" unread={unread}>
+    <MemberShell name={merchant.name} logo={merchant.logo_url} slug={slug} active="" unread={unread}>
       {popup && <OfferPopup id={popup.id} title={popup.title} body={popup.body} />}
       <p className="text-lg font-semibold">
         {greeting(merchant.timezone)}

@@ -15,6 +15,7 @@ import {
   Megaphone,
   Menu as MenuIcon,
   ReceiptText,
+  Settings,
   SlidersHorizontal,
   Ticket,
   Users,
@@ -47,6 +48,10 @@ const GROUPS: { title: string; items: Item[] }[] = [
       { href: "/dashboard/offers", label: "Offers", icon: Megaphone },
       { href: "/dashboard/rules", label: "Earning rules", icon: SlidersHorizontal },
     ],
+  },
+  {
+    title: "Business",
+    items: [{ href: "/dashboard/settings", label: "Settings", icon: Settings, perm: "settings" }],
   },
   {
     title: "Data",
