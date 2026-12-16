@@ -22,8 +22,8 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             <span>
               Customers can&apos;t join yet: your shop is still being set up.{" "}
               {can(role, "settings") ? (
-                <Link href="/dashboard/settings" className="font-medium underline">
-                  Open it in Settings
+                <Link href="/dashboard/onboarding" className="font-medium underline">
+                  Finish setting up
                 </Link>
               ) : (
                 "An owner or admin can open it."

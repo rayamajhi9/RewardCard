@@ -18,7 +18,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 
 1. `web/proxy.ts` (Next 16's middleware) refreshes the Supabase session cookie on every request.
 2. Server components and server actions build a user-scoped client (`web/lib/supabase/server.ts`).
-3. Staff pages call `requireStaffMerchant()` (`web/lib/session.ts`): it reads the user's **first** `staff` row (ordered by `created_at`) and redirects to `/dashboard/setup` if there is none. So today one login works for one merchant.
+3. Staff pages call `requireStaffMerchant()` (`web/lib/session.ts`): it reads the user's `staff` rows, picks the shop named by the `rc-merchant` cookie (else the oldest), and redirects to `/dashboard/setup` (which forwards to the onboarding wizard) if there is none.
 4. Customer pages call `getMemberContext(slug)` (`web/lib/member.ts`): merchant by slug, the user's `customers` row, their membership, and whether they are staff there.
 5. Anything that moves points, money, vouchers or stock calls a SQL function (`rpc`). Configuration (rules, rewards, offers) is written with plain table inserts/updates guarded by RLS.
 6. The Till's live preview calls `quote_sale` straight from the browser client for speed; the commit goes through the `commitSale` server action, which calls `commit_sale` with the quote's hash.
@@ -31,7 +31,8 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/login` | public | Email + 6-digit code sign-in (`signInWithOtp`, `verifyOtp`) |
 | `/auth/signout` | signed in | Sign out |
 | `/dashboard` | staff | Overview KPIs |
-| `/dashboard/setup` | signed in, no merchant | Create a business (`create_merchant`) |
+| `/dashboard/setup` | signed in | Redirects to `/dashboard/onboarding` (kept for old links) |
+| `/dashboard/onboarding` | signed in, no merchant (step 1); owner/admin after | 7-step setup wizard: shop (name, link, country, time zone, currency), business details, outlets, programme limits, staff invites, customer card, review and open. Steps reuse the Settings, Outlets and Staff forms; `?step=N` picks the step |
 | `/dashboard/till` | staff | Record a sale: customer search, voucher code lookup, reward + points panel, commit, void (owner/manager) |
 | `/dashboard/customers`, `/[id]` | staff | Directory, enrol walk-in, member detail, printable statement, "Claim for customer" |
 | `/dashboard/orders` | staff | Order ledger with filters, voided flag |

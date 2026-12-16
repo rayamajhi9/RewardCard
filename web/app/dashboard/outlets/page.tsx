@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { timeZones } from "@/lib/time-zones";
 import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { PageHeader } from "@/components/ui/page-header";
@@ -25,7 +26,7 @@ export default async function OutletsPage() {
   const { data, error } = await query;
   if (error) throw error;
   const outlets = (data ?? []) as Outlet[];
-  const zones = Intl.supportedValuesOf("timeZone");
+  const zones = timeZones();
 
   return (
     <div className="flex flex-col gap-6">

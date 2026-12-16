@@ -12,14 +12,14 @@ const toSlug = (s: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
 
-export default function SetupForm() {
+export default function ShopForm({ countries, zones }: { countries: { code: string; name: string }[]; zones: string[] }) {
   const [error, action, pending] = useActionState(createMerchant, null);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [touched, setTouched] = useState(false);
   const shown = touched ? slug : toSlug(name);
   return (
-    <form action={action} className="panel panel-pad flex flex-col gap-4">
+    <form action={action} className="flex flex-col gap-4">
       <div>
         <label className="label" htmlFor="name">
           Business name
@@ -74,9 +74,36 @@ export default function SetupForm() {
           <option value="AUD">AUD, Australian dollar</option>
         </select>
       </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="country">
+            Country
+          </label>
+          <select id="country" name="country" className="input" defaultValue="NP">
+            {countries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="timezone">
+            Time zone
+          </label>
+          <select id="timezone" name="timezone" className="input" defaultValue="Asia/Kathmandu">
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z.replaceAll("_", " ")}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <p className="hint -mt-2">The currency can&apos;t be changed once the shop is created.</p>
       {error && <FormMessage tone="error">{error}</FormMessage>}
       <SubmitButton pending={pending} pendingLabel="Creating…">
-        Create program
+        Create shop
       </SubmitButton>
     </form>
   );
