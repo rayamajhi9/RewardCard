@@ -19,7 +19,11 @@ function file(body: string, name: string, type = "text/csv; charset=utf-8") {
 export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/[kind]">) {
   const { kind } = await ctx.params;
   if (kind === "sample") return file(SAMPLE, "rewardcard-sample-orders.csv");
-  const { supabase, merchant } = await requireStaffMerchant();
+  const { supabase, merchant, role } = await requireStaffMerchant();
+  // exports hold every customer's contact details: owners and managers only
+  if (role !== "owner" && role !== "manager") {
+    return new Response("Only owners and managers can export data.", { status: 403 });
+  }
   const members = await listMembers(supabase, merchant.id);
   const day = new Date().toISOString().slice(0, 10);
 

@@ -23,6 +23,7 @@ export default async function DataPage() {
         title="Import and export"
         description="Spreadsheets for Excel, Google Sheets or your accountant, and bulk import of past bills."
       />
+      {canImport && (
       <section className="panel" aria-labelledby="export-h">
         <div className="panel-head">
           <h2 id="export-h" className="panel-title">
@@ -44,6 +45,7 @@ export default async function DataPage() {
           ))}
         </ul>
       </section>
+      )}
       <section className="panel" aria-labelledby="import-h">
         <div className="panel-head">
           <h2 id="import-h" className="panel-title">

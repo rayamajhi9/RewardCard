@@ -12,6 +12,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261215140000_join_with_name.sql` | `join_merchant(slug, name)`: refuses staff of that shop, stores the member's name |
 | `20261215150000_engagement.sql` | Vouchers (`use_voucher`, `cancel_voucher`), inbox triggers, `mark_inbox_read`, `set_member_prefs`, `leaderboard()` function (replaces the leaky `leaderboard_monthly` view) |
 | `20261216090000_till_sale.sql` | `quote_sale`, `commit_sale`, `void_sale`, `till_find_voucher`; reward min bill, merchant `max_redeem_pct`, `reward_value_loss`, voucher `expires_at`, order discount split and `voided_at` |
+| `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables
 
@@ -71,13 +72,13 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 
 | Table | Read | Write |
 |---|---|---|
-| merchants | everyone (`true`) | update: owner |
-| outlets | staff | `for all`: USING any staff, WITH CHECK owner/manager |
+| merchants | everyone (`true`) | update: owner, except `plan` (`merchants_guard` trigger) |
+| outlets | staff | insert/update/delete: owner/manager |
 | staff | staff of the merchant | owner |
 | customers | self; staff of a merchant the customer belongs to | none (functions only) |
 | tiers | everyone | owner/manager |
 | memberships | the member; staff | none |
-| earning_rules | everyone | `for all`: USING any staff, WITH CHECK owner/manager |
+| earning_rules | everyone | insert/update/delete: owner/manager |
 | rewards | active ones to everyone; all to staff | owner/manager |
 | orders, checkins, redemptions, points_ledger | staff; the member's own | none (functions only) |
 | outlet_balances | the member; staff | none |
@@ -92,4 +93,6 @@ Per-merchant and per-membership indexes on every activity table (`orders_merchan
 
 ## Known database findings
 
-See `docs/implementation/baseline-test-report.md` for the confirmed issues (cashier delete via `for all` policies, owner self-upgrade of `plan`, `void_sale` vs spent points, voucher expiry never applied).
+See `docs/implementation/baseline-test-report.md`. F1 (cashier delete) and F2 (owner self-upgrade of `plan`) are fixed by `20261216100000_policy_hardening.sql`; `void_sale` vs spent points and voucher expiry remain open.
+
+Tenant isolation is covered by `supabase/tests/tenant_isolation_test.sql` (two shops, owner/manager/cashier/members, reads, direct writes and every write function).

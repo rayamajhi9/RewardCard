@@ -1,5 +1,5 @@
 # Phase 2 plan: multi-tenant merchant foundation
-Status: **draft, awaiting owner approval**
+Status: **approved 2026-12-16, all proposed defaults accepted**
 
 ## Goal and gate
 
