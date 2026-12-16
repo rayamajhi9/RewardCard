@@ -110,6 +110,24 @@ The best (lowest) `redeem_rate` among the three bases, judged **before** this bi
 
 A person tied to an outlet (`staff.outlet_id`) acts only there; owners and admins are never outlet-limited. A sale records an outlet: the one chosen, else the cashier's own, else the shop's only active outlet; a shop with several outlets must choose.
 
+## Plans and billing (Phase 4, migrations 20261216220000 to 20261216260000)
+
+| Plan | Outlets | Staff (incl. open invites) | Members | Bills a month | History |
+|---|---|---|---|---|---|
+| Free | 1 | 2 | 300 | 500 (soft) | last 30 days |
+| Growth | 3 | 10 | 5,000 | 10,000 (soft) | full |
+| Plus | 20 | 50 | no limit | no limit | full |
+
+- **New shops** get a 14-day Growth trial. Shops that existed before Phase 4 got Growth free for 90 days.
+- **Prices** live in `plan_prices` and RewardCard owners can change them. Shops in Nepal pay in NPR, others in USD. Yearly is 10 months' price.
+- **Choosing a paid plan** opens one invoice (`RC-nnnnnn`); nothing changes until RewardCard records the payment. Paying for the same plan extends from the current end; another plan starts now. A smaller paid plan can't be chosen while a paid period runs; it can be chosen when the period ends.
+- **Payments are manual** (bank, eSewa, Khalti), recorded by a RewardCard owner. A reference can't be recorded twice. Refunds are separate negative rows and don't change the plan.
+- **Promo codes**: percent or fixed amount, for 1 or more periods, with an end date (Nepal time) and a use limit. A 100% code makes a 0 invoice that can still be recorded.
+- **After the period ends**: 7 days' grace (still the paid plan, "payment due"), then Free. Cancelling keeps the plan until the period ends, with no grace. Nothing runs on a schedule; the state is worked out from the dates.
+- **Limits** stop new outlets, staff invites and new members only. Existing rows are never removed, existing members can always sign in, and accepting an invite always works. **Bills are never blocked**; owners see a warning from 80% of the monthly bill allowance.
+- **Free history**: the dashboard totals and chart, the orders page and the orders export cover the last 30 days (from local midnight). The full backup on the Data page and the customers export are never limited.
+- Only owners change billing; admins can see it. Every change is in `subscription_events`, and every RewardCard action also in `platform_audit_log`.
+
 ## Visibility
 
 - Leaderboard: points **earned** (not balance) in the calendar month in the merchant's time zone; first name + last initial; members can opt out and still see their own rank.
