@@ -31,9 +31,12 @@ select throws_ok($$ insert into outlets(merchant_id, name, currency) select m, '
 select throws_ok($$ insert into outlets(merchant_id, name, timezone) select m, 'Nowhere', 'Mars/Olympus' from t $$,
   'Unknown time zone Mars/Olympus.', 'an outlet''s time zone must be real');
 
+-- staff rows are written by the staff functions; tests seed them directly as the superuser
+reset role;
 insert into staff(merchant_id, user_id, role, outlet_id)
   select m, '00000000-0000-0000-0000-0000000009a3'::uuid, 'outlet_manager', lake from t union all
   select m, '00000000-0000-0000-0000-0000000009a4'::uuid, 'cashier', null from t;
+set local role authenticated;
 update t set sita = enrol_member(m, 'Sita', '9800000301');
 
 -- the sale's outlet

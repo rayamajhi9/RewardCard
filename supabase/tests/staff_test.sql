@@ -62,7 +62,7 @@ select throws_ok($$ select remove_staff((select id from staff where role = 'owne
 select is((select count(*)::int from list_staff((select m from t))), 4, 'the admin sees all four staff with their emails');
 
 -- expiry and revoking
-select lives_ok($$ select invite_staff(m, 'st-late@example.test', 'staff') from t $$, 'an invite for a late joiner');
+select lives_ok($$ select invite_staff(m, 'st-late@example.test', 'staff', main) from t $$, 'an invite for a late joiner');
 reset role;
 update staff_invites set expires_at = now() - interval '1 minute' where email = 'st-late@example.test';
 set local role authenticated;
