@@ -7,7 +7,15 @@ import { createClient } from "@/lib/supabase/client";
 import { formatMoney, formatPoints, toMinor } from "@/lib/money";
 import { CheckCircle2, Loader2, Lock, Search, Ticket, X } from "lucide-react";
 
-type Member = { id: string; name: string; contact: string; points: number };
+export type Member = { id: string; name: string; contact: string; points: number };
+
+type SearchRow = { id: string; name: string | null; email: string | null; phone: string | null; points_balance: number };
+const toMember = (r: SearchRow): Member => ({
+  id: r.id,
+  name: r.name || "Unnamed member",
+  contact: r.phone ?? r.email ?? "",
+  points: r.points_balance,
+});
 type PointsMode = "none" | "25" | "50" | "max" | "custom";
 type Pick = { reward: string | null; voucher: string | null };
 
@@ -59,6 +67,9 @@ export default function TillForm({
 
   const [search, setSearch] = useState("");
   const [membership, setMembership] = useState(preselect);
+  // customers found by the database search, and the one picked (who may not be in the first page)
+  const [found, setFound] = useState<{ q: string; rows: Member[] } | null>(null);
+  const [picked, setPicked] = useState<Member | null>(null);
   const [gross, setGross] = useState("");
   const [pick, setPick] = useState<Pick>(NO_PICK);
   const [lossOk, setLossOk] = useState<string | null>(null); // reward whose lost value staff accepted
@@ -82,7 +93,11 @@ export default function TillForm({
   const grossRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
-  const member = members.find((m) => m.id === membership) ?? null;
+  const member =
+    (picked?.id === membership ? picked : null) ??
+    members.find((m) => m.id === membership) ??
+    found?.rows.find((m) => m.id === membership) ??
+    null;
   const grossMinor = grossToMinor(gross);
   const grossInvalid = gross.trim() !== "" && grossMinor === null;
   const ready = Boolean(member && grossMinor);
@@ -139,9 +154,31 @@ export default function TillForm({
   }, [supabase, ready, membership, grossMinor, pick, requested, quoteKey]);
 
   // ------------------------------------------------------------ customer
+  // the first page of customers is already on screen; anything typed is searched in the
+  // database, so shops with more than one page of customers can find everyone
+  const query = search.trim();
+  useEffect(() => {
+    if (!query) return;
+    let live = true;
+    const timer = setTimeout(async () => {
+      const { data, error } = await supabase.rpc("search_members", {
+        p_merchant: merchantId,
+        p_query: query,
+        p_limit: 8,
+      });
+      if (live && !error) setFound({ q: query, rows: ((data ?? []) as SearchRow[]).map(toMember) });
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [supabase, merchantId, query]);
+
   const matches = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = query.toLowerCase();
     if (!q) return members.slice(0, 8);
+    if (found?.q === query) return found.rows;
+    // until the search answers, filter what is already loaded
     const digits = q.replace(/\D/g, "");
     return members
       .filter(
@@ -151,9 +188,19 @@ export default function TillForm({
           (digits.length >= 3 && m.contact.replace(/\D/g, "").includes(digits)),
       )
       .slice(0, 8);
-  }, [members, search]);
+  }, [members, query, found]);
+
+  // a customer who isn't loaded yet (e.g. found by voucher code)
+  async function fetchMember(id: string) {
+    const { data } = await supabase.rpc("search_members", { p_merchant: merchantId, p_membership: id, p_limit: 1 });
+    const row = ((data ?? []) as SearchRow[])[0];
+    if (row) setPicked(toMember(row));
+  }
 
   function choose(id: string, voucher: string | null = null) {
+    const known = matches.find((m) => m.id === id) ?? members.find((m) => m.id === id) ?? null;
+    setPicked(known);
+    if (!known) void fetchMember(id);
     setMembership(id);
     setSearch("");
     setPick(voucher ? { reward: null, voucher } : NO_PICK);

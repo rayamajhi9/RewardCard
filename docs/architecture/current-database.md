@@ -12,6 +12,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261215140000_join_with_name.sql` | `join_merchant(slug, name)`: refuses staff of that shop, stores the member's name |
 | `20261215150000_engagement.sql` | Vouchers (`use_voucher`, `cancel_voucher`), inbox triggers, `mark_inbox_read`, `set_member_prefs`, `leaderboard()` function (replaces the leaky `leaderboard_monthly` view) |
 | `20261216090000_till_sale.sql` | `quote_sale`, `commit_sale`, `void_sale`, `till_find_voucher`; reward min bill, merchant `max_redeem_pct`, `reward_value_loss`, voucher `expires_at`, order discount split and `voided_at` |
+| `20261216110000_member_search_kpis.sql` | `search_members` (name/email/phone search, sort, paging in SQL), `merchant_kpis` (Overview totals and daily sales, voided bills excluded) |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables
@@ -64,6 +65,8 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `use_voucher(merchant, code)` | staff | Mark a voucher used outside the till |
 | `cancel_voucher(redemption)` | the member or staff | Cancel an unused voucher, reverse points, restore stock |
 | `mark_inbox_read`, `set_member_prefs` | the member | Inbox and settings |
+| `search_members(merchant, query, sort, limit, offset, membership)` | staff | Customer search for the till and Customers page; max 200 per page |
+| `merchant_kpis(merchant, days)` | staff | Overview totals and daily net sales |
 | `leaderboard(slug, month)` | member or staff of that shop | Top 10 + caller's own row |
 | `sale_rate`, `sale_earn`, `sale_points`, `sale_calc` | revoked from clients | Helpers for `quote_sale` |
 | `is_staff(m, roles)`, `my_customer_id()` | helpers used by RLS | |
@@ -89,7 +92,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 
 ## Indexes
 
-Per-merchant and per-membership indexes on every activity table (`orders_merchant_idx`, `ledger_membership_idx`, etc.), plus the uniqueness indexes listed under ledger integrity. No index on `customers(name)` or trigram search yet; customer search on the till filters client-side.
+Per-merchant and per-membership indexes on every activity table (`orders_merchant_idx`, `ledger_membership_idx`, etc.), plus the uniqueness indexes listed under ledger integrity. `memberships(merchant_id, created_at desc)` serves member paging. Search uses `like` on name/email/phone with no trigram index yet; fine to tens of thousands of members per shop, add `pg_trgm` if it gets slow.
 
 ## Known database findings
 

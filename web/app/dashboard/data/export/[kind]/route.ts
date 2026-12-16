@@ -1,6 +1,6 @@
 import { requireStaffMerchant } from "@/lib/session";
 import { toCsv } from "@/lib/csv";
-import { listMembers } from "@/lib/members";
+import { fetchAll, listMembers } from "@/lib/members";
 
 const SAMPLE = toCsv(
   ["customer_name", "contact", "order_date", "order_time", "gross_amount", "ref", "points_redeemed"],
@@ -27,18 +27,29 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
   const members = await listMembers(supabase, merchant.id);
   const day = new Date().toISOString().slice(0, 10);
 
-  const { data: orders, error } = await supabase
-    .from("orders")
-    .select("id, membership_id, external_ref, ordered_at, amount_minor, points_redeemed, discount_minor, net_minor, redeem_rate")
-    .eq("merchant_id", merchant.id)
-    .order("ordered_at");
-  if (error) return new Response(error.message, { status: 500 });
+  // every row, in pages of 1,000 (the API's per-request limit)
+  let orders;
+  try {
+    orders = await fetchAll((from, to) =>
+      supabase
+        .from("orders")
+        .select(
+          "id, membership_id, external_ref, ordered_at, amount_minor, points_redeemed, discount_minor, net_minor, redeem_rate, voided_at",
+        )
+        .eq("merchant_id", merchant.id)
+        .order("ordered_at")
+        .order("id")
+        .range(from, to),
+    );
+  } catch (e) {
+    return new Response((e as Error).message, { status: 500 });
+  }
   const byId = new Map(members.map((m) => [m.id, m]));
 
   if (kind === "orders") {
     return file(
       toCsv(
-        ["order_date_utc", "ref", "customer_name", "contact", "gross", "points_redeemed", "discount", "net_paid", "redeem_rate", "currency"],
+        ["order_date_utc", "ref", "customer_name", "contact", "gross", "points_redeemed", "discount", "net_paid", "redeem_rate", "currency", "voided_utc"],
         orders.map((o) => {
           const m = o.membership_id ? byId.get(o.membership_id) : undefined;
           return [
@@ -52,6 +63,7 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
             (o.net_minor / 100).toFixed(2),
             o.redeem_rate,
             merchant.currency,
+            o.voided_at ?? "",
           ];
         }),
       ),
@@ -76,9 +88,11 @@ export async function GET(_: Request, ctx: RouteContext<"/dashboard/data/export/
     );
   }
   if (kind === "all") {
-    const [{ data: rules }, { data: ledger }] = await Promise.all([
+    const [{ data: rules }, ledger] = await Promise.all([
       supabase.from("earning_rules").select("*").eq("merchant_id", merchant.id),
-      supabase.from("points_ledger").select("*").eq("merchant_id", merchant.id).order("created_at"),
+      fetchAll((from, to) =>
+        supabase.from("points_ledger").select("*").eq("merchant_id", merchant.id).order("created_at").order("id").range(from, to),
+      ),
     ]);
     const body = JSON.stringify({ exported_at: new Date().toISOString(), merchant, rules, members, orders, ledger }, null, 2);
     return file(body, `${merchant.slug}-export-${day}.json`, "application/json");
