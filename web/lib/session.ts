@@ -38,14 +38,17 @@ export const getStaffMerchant = cache(async () => {
   const { supabase, user } = await requireUser();
   const { data, error } = await supabase
     .from("staff")
-    .select("role, merchant:merchants(id, slug, name, currency, timezone, status)")
+    .select("role, outlet_id, merchant:merchants(id, slug, name, currency, timezone, status)")
     .eq("user_id", user.id)
     .order("created_at")
     .limit(1)
     .maybeSingle();
   if (error) throw error;
   const merchant = (data?.merchant ?? null) as unknown as Merchant | null;
-  return { supabase, user, role: (data?.role ?? null) as string | null, merchant };
+  const role = (data?.role ?? null) as string | null;
+  // the outlet this person is tied to; owners and admins never are
+  const outletId = role === "owner" || role === "admin" ? null : ((data?.outlet_id ?? null) as string | null);
+  return { supabase, user, role, outletId, merchant };
 });
 
 export async function requireStaffMerchant() {

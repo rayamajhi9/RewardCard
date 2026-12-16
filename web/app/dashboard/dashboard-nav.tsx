@@ -16,6 +16,7 @@ import {
   Menu as MenuIcon,
   ReceiptText,
   Settings,
+  Store,
   SlidersHorizontal,
   Ticket,
   Users,
@@ -51,7 +52,10 @@ const GROUPS: { title: string; items: Item[] }[] = [
   },
   {
     title: "Business",
-    items: [{ href: "/dashboard/settings", label: "Settings", icon: Settings, perm: "settings" }],
+    items: [
+      { href: "/dashboard/outlets", label: "Outlets", icon: Store, perm: "outlets" },
+      { href: "/dashboard/settings", label: "Settings", icon: Settings, perm: "settings" },
+    ],
   },
   {
     title: "Data",

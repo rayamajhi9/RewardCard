@@ -10,7 +10,7 @@ import TillForm from "./till-form";
 export const metadata = { title: "Till" };
 
 export default async function TillPage({ searchParams }: PageProps<"/dashboard/till">) {
-  const { supabase, merchant, role } = await requireStaffMerchant();
+  const { supabase, merchant, role, outletId } = await requireStaffMerchant();
   if (!can(role, "sell")) {
     return (
       <div className="flex flex-col gap-5">
@@ -26,10 +26,12 @@ export default async function TillPage({ searchParams }: PageProps<"/dashboard/t
   const sp = await searchParams;
   const preselect = typeof sp.member === "string" ? sp.member : "";
   // the newest customers load with the page; the till searches the database for the rest
-  const [first, chosen] = await Promise.all([
+  const [first, chosen, outletRes] = await Promise.all([
     searchMembers(supabase, merchant.id, { limit: 30 }),
     preselect ? searchMembers(supabase, merchant.id, { id: preselect, limit: 1 }) : null,
+    supabase.from("outlets").select("id, name").eq("merchant_id", merchant.id).eq("status", "active").order("created_at"),
   ]);
+  if (outletRes.error) throw outletRes.error;
   const members: MemberRow[] = [...(chosen?.rows ?? []), ...first.rows.filter((m) => m.id !== preselect)];
   return (
     <div className="flex flex-col gap-5">
@@ -57,6 +59,8 @@ export default async function TillPage({ searchParams }: PageProps<"/dashboard/t
           currency={merchant.currency}
           preselect={preselect}
           canVoid={can(role, "void")}
+          outlets={outletRes.data ?? []}
+          fixedOutlet={outletId}
           members={members.map((m) => ({
             id: m.id,
             name: m.customer?.name || "Unnamed member",

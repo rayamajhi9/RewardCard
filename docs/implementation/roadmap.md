@@ -10,7 +10,7 @@ Each phase follows the `phase-workflow` skill: plan → owner approval → small
 |---|---|---|
 | 0 | Claude Code project preparation | Done (this PR) |
 | 1 | Existing application audit and stabilisation | Audit done (this PR); fixes F1–F5 proposed in Phase 2 plan |
-| 2 | Multi-tenant merchant foundation | Plan approved 2026-12-16 (all defaults). In progress: tasks 1 to 4 done |
+| 2 | Multi-tenant merchant foundation | Plan approved 2026-12-16 (all defaults). In progress: tasks 1 to 5 done |
 | 3 | Internationalisation and localisation | Not started |
 | 4 | SaaS subscriptions and platform administration | Not started |
 | 5 | Unified customer experience | Not started |

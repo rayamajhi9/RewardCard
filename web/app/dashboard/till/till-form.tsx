@@ -53,12 +53,16 @@ export default function TillForm({
   currency,
   preselect,
   canVoid,
+  outlets,
+  fixedOutlet,
 }: {
   merchantId: string;
   members: Member[];
   currency: string;
   preselect: string;
   canVoid: boolean;
+  outlets: { id: string; name: string }[];
+  fixedOutlet: string | null;
 }) {
   // Quotes go straight to Supabase: one round trip per change. quote_sale
   // checks the caller is staff of the customer's shop.
@@ -77,6 +81,19 @@ export default function TillForm({
   const [customText, setCustomText] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [billNo, setBillNo] = useState("");
+  // which outlet this till is at: the cashier's own, the only one, or picked (remembered on this device)
+  const outletKey = `rewardcard-till-outlet:${merchantId}`;
+  const [pickedOutlet, setPickedOutlet] = useState<string>("");
+  useEffect(() => {
+    const saved = window.localStorage.getItem(outletKey) ?? "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from this device's storage
+    if (outlets.some((o) => o.id === saved)) setPickedOutlet(saved);
+  }, [outletKey, outlets]);
+  const outlet = fixedOutlet ?? (outlets.length === 1 ? outlets[0].id : pickedOutlet || null);
+  function pickOutlet(id: string) {
+    setPickedOutlet(id);
+    window.localStorage.setItem(outletKey, id);
+  }
   const [saleRef, setSaleRef] = useState(newSaleRef);
   const [when, setWhen] = useState<{ date: string; time: string } | null>(null);
   const [quote, setQuote] = useState<SaleQuote | null>(null);
@@ -273,7 +290,9 @@ export default function TillForm({
   const visibleRewards = showAll ? rewards : rewards.slice(0, SHOWN_REWARDS);
 
   // ------------------------------------------------------------ confirm
-  const blocker = !member
+  const blocker = !outlet && outlets.length > 1
+    ? "Choose the outlet this till is at"
+    : !member
     ? "Find the customer first"
     : !gross.trim()
       ? "Enter the bill amount"
@@ -292,6 +311,7 @@ export default function TillForm({
         membership,
         grossMinor,
         ref: billNo.trim() || saleRef,
+        outlet,
         reward: pick.reward,
         voucher: pick.voucher,
         redeem: shown.points_redeemed,
@@ -401,6 +421,36 @@ export default function TillForm({
                 <span className="figure text-[40px] leading-none">{formatPoints(shown?.prior_points ?? member.points)}</span>
                 <span className="text-base font-medium text-muted">pts</span>
               </p>
+            </div>
+          )}
+
+          {(fixedOutlet || outlets.length > 1) && (
+            <div className="card flex items-center gap-3 py-3">
+              <label className="label mb-0 shrink-0" htmlFor="till-outlet">
+                Outlet
+              </label>
+              {fixedOutlet ? (
+                <span id="till-outlet" className="text-sm font-medium">
+                  {outlets.find((o) => o.id === fixedOutlet)?.name ?? "Your outlet"}
+                </span>
+              ) : (
+                <select
+                  id="till-outlet"
+                  className="input"
+                  value={pickedOutlet}
+                  aria-invalid={!pickedOutlet || undefined}
+                  onChange={(e) => pickOutlet(e.target.value)}
+                >
+                  <option value="" disabled>
+                    Choose…
+                  </option>
+                  {outlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           )}
 
