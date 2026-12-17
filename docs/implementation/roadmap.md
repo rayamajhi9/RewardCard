@@ -14,7 +14,7 @@ Each phase follows the `phase-workflow` skill: plan → owner approval → small
 | 3 | Internationalisation and localisation | Done. Approved by the owner 2026-12-16 (report in `phase-3-report.md`) |
 | 4 | SaaS subscriptions and platform administration | Done. Approved by the owner 2026-12-17 (report in `phase-4-report.md`) |
 | 5 | Unified customer experience | Done. Approved by the owner 2026-12-17 (report in `phase-5-report.md`) |
-| 6 | Shared loyalty network | Plan drafted (`phase-6-plan.md`), waiting for the owner's approval |
+| 6 | Shared loyalty network | Plan approved 2026-12-17 (`phase-6-plan.md`); building |
 | 7 | Settlement and reconciliation | Not started |
 | 8 | Production readiness and integrations | Not started |
 
