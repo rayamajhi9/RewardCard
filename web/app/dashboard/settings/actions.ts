@@ -67,6 +67,11 @@ export async function saveProgramme(_: SaveResult, form: FormData): Promise<Save
   return update({ max_redeem_pct: cap, reward_value_loss: loss }, "Programme settings saved.");
 }
 
+export async function saveDirectory(_: SaveResult, form: FormData): Promise<SaveResult> {
+  const listed = form.get("listed") === "on";
+  return update({ listed }, listed ? "Your shop is listed in the directory." : "Your shop is no longer listed in the directory.");
+}
+
 export async function activateShop(): Promise<SaveResult> {
   const { supabase, merchant, role } = await requireStaffMerchant();
   if (!can(role, "settings")) return { error: "Only owners and admins can open the shop." };

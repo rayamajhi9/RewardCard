@@ -3,7 +3,7 @@ import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { COUNTRIES, countryName } from "@/lib/brand";
 import { PageHeader } from "@/components/ui/page-header";
-import { ActivateButton, BrandingForm, ProfileForm, ProgrammeForm } from "./forms";
+import { ActivateButton, BrandingForm, DirectoryForm, ProfileForm, ProgrammeForm } from "./forms";
 import { loadMerchantSettings } from "./load";
 
 export const metadata = { title: "Settings" };
@@ -70,6 +70,15 @@ export default async function SettingsPage() {
         </div>
         <div className="panel-pad">
           <BrandingForm m={m} />
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="dir-h">
+        <div className="panel-head">
+          <h2 id="dir-h" className="panel-title">Directory</h2>
+        </div>
+        <div className="panel-pad">
+          <DirectoryForm m={m} active={merchant.status === "active"} />
         </div>
       </section>
 

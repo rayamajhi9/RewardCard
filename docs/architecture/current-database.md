@@ -35,6 +35,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261217130000_my_cards.sql` | `my_cards()`: the caller's own cards (one per shop, never summed): balance, redeem rate, vouchers ready, unread messages, rewards affordable and the next one. Nothing for staff or visitors |
 | `20261217140000_card_codes.sql` | Card codes: `memberships.card_code` (8 characters, A-Z and 2-9 without I, O, 0, 1; unique; set on insert by trigger, existing cards backfilled), `new_card_code(membership)` for the card's own customer (once a minute), `search_members` also finds a card by its exact code within the caller's shop |
 | `20261217150000_checkin_qr.sql` | Outlet check-in QR: every outlet gets a new link-safe 10-character `checkin_code` (default `checkin_code_new()`), `checkin_place(code)` (shop and outlet for a poster, active only; visitors may call), `check_in` refuses the shop's own staff and visitors, `new_checkin_code(outlet)` for owners and admins |
+| `20261217160000_directory.sql` | Shop directory: `merchants.listed` (default false, readable by everyone), each change logged in `consent_events` (choice `directory`), `shop_directory(q, city, limit, offset)` for visitors: name, slug, logo, colour and the first outlet's city of active, listed shops |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables
