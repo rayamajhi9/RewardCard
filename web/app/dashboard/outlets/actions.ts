@@ -44,3 +44,13 @@ export async function saveOutlet(_: OutletResult, form: FormData): Promise<Outle
   revalidatePath("/dashboard/till");
   return { ok: id ? "Outlet saved." : "Outlet added." };
 }
+
+// Owners and admins replace an outlet's check-in code; printed posters stop working.
+export async function newCheckinCode(form: FormData): Promise<{ error?: string }> {
+  const { supabase } = await requireStaffMerchant();
+  const outlet = text(form, "outlet", 64);
+  const { error } = await supabase.rpc("new_checkin_code", { p_outlet: outlet });
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/outlets/${outlet}/poster`);
+  return {};
+}

@@ -33,6 +33,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard` | staff | Overview KPIs (last 30 days on Free) |
 | `/dashboard/setup` | signed in | Redirects to `/dashboard/onboarding` (kept for old links) |
 | `/dashboard/onboarding` | signed in, no merchant (step 1); owner/admin after | 7-step setup wizard: shop (name, link, country, time zone, currency), business details, outlets, programme limits, staff invites, customer card, review and open. Steps reuse the Settings, Outlets and Staff forms; `?step=N` picks the step |
+| `/dashboard/outlets/[id]/poster` | owner, admin, the outlet's manager | Printable check-in QR poster; owners and admins can replace the code |
 | `/dashboard/till` | staff | Record a sale: customer search, card code (typed, USB scanner or camera) and voucher code lookup, reward + points panel, commit, void (owner/manager) |
 | `/dashboard/customers`, `/[id]` | staff | Directory, enrol walk-in, member detail, printable statement, "Claim for customer" |
 | `/dashboard/orders` | staff | Order ledger with filters, voided flag. On Free, the last 30 days only (orders export too; the full backup is not limited) |
@@ -53,6 +54,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/admin/plans` | platform admin (changes: owner) | Prices per plan, currency and period; promo codes with uses (`admin_set_price`, `admin_save_promotion`, `admin_promotions`) |
 | `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, card code with QR and "Get a new code", history, offers) |
 | `/me` | signed-in customer | My cards: every card the person holds, one per shop with its own balance, next reward, vouchers and messages. Default page after sign-in; staff with no cards go on to `/dashboard` |
+| `/c/[code]` | public / signed-in customer | Outlet check-in from the counter poster: sign in, tap Check in (joins the shop if needed, once a day, check-in points if the shop has that rule) |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
 | `/m/[slug]/inbox` | member | Notifications |
 | `/m/[slug]/leaderboard` | member | Monthly top 10 (first name + last initial, opt-out) |
