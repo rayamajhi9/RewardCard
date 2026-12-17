@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { commitSale, voidSale, type RewardOption, type SaleQuote, type SaleResult, type VoucherOption } from "./actions";
 import { createClient } from "@/lib/supabase/client";
+import { ScanCardButton } from "./scan-card";
+import { formatCardCode, parseCardCode } from "@/lib/card-code";
 import { formatMoney, formatPoints, toMinor } from "@/lib/money";
 import { CheckCircle2, Loader2, Lock, Search, Ticket, X } from "lucide-react";
 
@@ -101,6 +103,7 @@ export default function TillForm({
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  const [codeMiss, setCodeMiss] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
   const [last, setLast] = useState<{ sale: SaleResult; name: string } | null>(null);
   const [voidState, setVoidState] = useState<"idle" | "asking" | "done" | string>("idle");
@@ -220,6 +223,7 @@ export default function TillForm({
     if (!known) void fetchMember(id);
     setMembership(id);
     setSearch("");
+    setCodeMiss(null);
     setPick(voucher ? { reward: null, voucher } : NO_PICK);
     setMode("none");
     setCustomText("");
@@ -229,8 +233,8 @@ export default function TillForm({
     requestAnimationFrame(() => grossRef.current?.focus());
   }
 
-  async function onSearchEnter() {
-    const text = search.trim();
+  async function onSearchEnter(scanned?: string) {
+    const text = (scanned ?? search).trim();
     if (VOUCHER_CODE.test(text)) {
       const { data, error } = await supabase.rpc("till_find_voucher", { p_merchant: merchantId, p_code: text });
       const found = data as { membership_id: string; voucher_id: string; status: string } | null;
@@ -245,7 +249,27 @@ export default function TillForm({
         return;
       }
     }
-    if (matches[0]) choose(matches[0].id);
+    const code = parseCardCode(text);
+    if (code) {
+      const { data, error } = await supabase
+        .from("memberships")
+        .select("id")
+        .eq("merchant_id", merchantId)
+        .eq("card_code", code)
+        .maybeSingle();
+      if (error) {
+        setCodeMiss("The code couldn't be checked. Try again.");
+        return;
+      }
+      if (data) return choose(data.id);
+      // A code with digits is never a name: don't let Enter open whoever's phone
+      // happens to contain those digits. All letters may be a name ("SHRESTHA").
+      if (scanned || /\d/.test(code)) {
+        setCodeMiss(`No card here has the code ${formatCardCode(code)}.`);
+        return;
+      }
+    }
+    if (!scanned && matches[0]) choose(matches[0].id);
   }
 
   function resetSale() {
@@ -364,9 +388,12 @@ export default function TillForm({
                   autoFocus
                   autoComplete="off"
                   className="input pl-9"
-                  placeholder="Scan QR or voucher, or type phone / name"
+                  placeholder="Scan or type card code, voucher, phone or name"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCodeMiss(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
@@ -403,7 +430,19 @@ export default function TillForm({
                   ))}
                 </ul>
               )}
+              {codeMiss && (
+                <p role="alert" className="text-sm text-danger">
+                  {codeMiss}
+                </p>
+              )}
               {search && matches[0] && <p className="text-xs text-subtle">Enter picks the first match.</p>}
+              <ScanCardButton
+                onCode={(c) => {
+                  setSearch(c);
+                  setCodeMiss(null);
+                  void onSearchEnter(c);
+                }}
+              />
             </div>
           ) : (
             <div className="card flex flex-col gap-1">

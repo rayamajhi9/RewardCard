@@ -33,7 +33,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard` | staff | Overview KPIs (last 30 days on Free) |
 | `/dashboard/setup` | signed in | Redirects to `/dashboard/onboarding` (kept for old links) |
 | `/dashboard/onboarding` | signed in, no merchant (step 1); owner/admin after | 7-step setup wizard: shop (name, link, country, time zone, currency), business details, outlets, programme limits, staff invites, customer card, review and open. Steps reuse the Settings, Outlets and Staff forms; `?step=N` picks the step |
-| `/dashboard/till` | staff | Record a sale: customer search, voucher code lookup, reward + points panel, commit, void (owner/manager) |
+| `/dashboard/till` | staff | Record a sale: customer search, card code (typed, USB scanner or camera) and voucher code lookup, reward + points panel, commit, void (owner/manager) |
 | `/dashboard/customers`, `/[id]` | staff | Directory, enrol walk-in, member detail, printable statement, "Claim for customer" |
 | `/dashboard/orders` | staff | Order ledger with filters, voided flag. On Free, the last 30 days only (orders export too; the full backup is not limited) |
 | `/dashboard/rules` | staff (writes: owner/manager via RLS) | Three bracket ladders + welcome bonus |
@@ -51,7 +51,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/admin/admins` | platform admin (changes: owner) | List, add (owner/support) and remove admins |
 | `/admin/revenue` | platform admin | MRR and money received per currency (never converted), shops by plan state, open invoices, payment due, renewals in 14 days, trials ending (`admin_revenue`) |
 | `/admin/plans` | platform admin (changes: owner) | Prices per plan, currency and period; promo codes with uses (`admin_set_price`, `admin_save_promotion`, `admin_promotions`) |
-| `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, history, offers) |
+| `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, card code with QR and "Get a new code", history, offers) |
 | `/me` | signed-in customer | My cards: every card the person holds, one per shop with its own balance, next reward, vouchers and messages. Default page after sign-in; staff with no cards go on to `/dashboard` |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
 | `/m/[slug]/inbox` | member | Notifications |

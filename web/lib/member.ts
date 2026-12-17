@@ -23,6 +23,7 @@ export type Membership = {
   visit_count: number;
   marketing_opt_in: boolean;
   show_on_leaderboard: boolean;
+  card_code: string;
 };
 
 // Everything a member page needs to know about who is looking at it.
@@ -51,7 +52,7 @@ export const getMemberContext = cache(async (slug: string) => {
   const { data: membership } = me
     ? await supabase
         .from("memberships")
-        .select("id, points_balance, lifetime_spend_minor, visit_count, marketing_opt_in, show_on_leaderboard")
+        .select("id, points_balance, lifetime_spend_minor, visit_count, marketing_opt_in, show_on_leaderboard, card_code")
         .eq("merchant_id", merchant.id)
         .eq("customer_id", me.id)
         .maybeSingle()
