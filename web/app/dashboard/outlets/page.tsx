@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { QrCode } from "lucide-react";
 import { timeZones } from "@/lib/time-zones";
 import { requireStaffMerchant } from "@/lib/session";
 import { can } from "@/lib/permissions";
@@ -52,6 +54,12 @@ export default async function OutletsPage() {
               </summary>
               <div className="panel-pad border-t border-line">
                 <OutletForm outlet={o} zones={zones} shopZone={merchant.timezone} />
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <p className="text-sm text-muted">Customers scan the check-in poster to check in once a day.</p>
+                  <Link href={`/dashboard/outlets/${o.id}/poster`} className="btn-quiet btn-sm">
+                    <QrCode aria-hidden size={16} /> Check-in poster
+                  </Link>
+                </div>
               </div>
             </details>
           </section>

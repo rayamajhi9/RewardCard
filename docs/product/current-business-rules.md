@@ -21,7 +21,7 @@ Default ladder amounts are in major units of whatever currency the merchant pick
 
 - Points are a **flat bonus per bracket**, not per amount spent. Optional `per_amount` rules ("N points per X spent", on net) add on top; none are seeded and there is no UI for them.
 - **Welcome bonus** (`signup` rule): once per membership, on joining or enrolment. Default: none seeded; set on the Rules page.
-- **Check-in** (`checkin` rule): once per member, per outlet, per local day in the merchant's time zone. SQL only, no UI.
+- **Check-in** (`checkin` rule): points and one visit at most once per member per shop per local day (the outlet's time zone, else the shop's), whichever outlet's poster is scanned. Each outlet still records its own check-in for reports. Customers check in at `/c/<code>`.
 - Rule edits apply to **new orders only**: the old rule row is closed (`active_to`) and a new one opened. History is never replayed. (Deliberate change from the prototype, which replayed all history.)
 - Each ledger earn row keeps its `rule_id`; the same rule can't pay twice for one order.
 
@@ -136,6 +136,7 @@ A person tied to an outlet (`staff.outlet_id`) acts only there; owners and admin
 - **Between shops (Phase 5):** a person has one RewardCard account and one card per shop. A shop's staff see only their own card for the person: balance, history, vouchers, and the person's name, email, phone and birthdate. They never see the person's cards, balances or names at other shops, and enrolling a known person looks exactly like enrolling a new one.
 - **Names:** the name staff type is "the name at this shop", seen only by that shop's staff. The customer's own name is theirs to set; it is what the leaderboard and their card show.
 - **Card codes:** each card (one per shop) has its own 8-character code, shown on the card as text and a QR code. Staff scan it (camera where the browser supports it, or a USB scanner) or type it at the Till; it only finds cards of their own shop. The customer can get a new code at most once a minute, and the old one stops working at once. Like a phone number, the code lets staff open the card, so anyone holding a screenshot of it could be served as that member; "Get a new code" is the fix if a code leaks. A typed code with digits that matches no card opens nobody (Enter never falls back to a phone match).
+- **Check-in posters:** each outlet has a printable QR poster linking to `/c/<code>`. A signed-in customer checks in (joining the shop if needed); points and a visit count once per shop per local day, and points only if the shop has a check-in rule. The shop's own staff can't check in. The code is printed, so anyone with a photo of it can check in from anywhere; owners and admins can replace it, which stops old posters working.
 - **Consent:** every change to marketing or leaderboard choices is kept in an append-only log.
 
 - Leaderboard: points **earned** (not balance) in the calendar month in the merchant's time zone; first name + last initial; members can opt out and still see their own rank.
