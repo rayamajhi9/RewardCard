@@ -84,7 +84,7 @@ export const en = {
   "link.get": "Get a link code",
   "link.getting": "Getting a code",
   "link.badPhone": "That doesn't look like a phone number. Include the country code if it isn't Nepal, like +91 98XXXXXXXX.",
-  "link.showCode": "At a shop that has {phone}, show staff this code. Their cards move to this account.",
+  "link.showCode": "At each shop that has {phone}, show staff this code. They move that shop's card to this account.",
   "link.until": "The code works until {time}.",
   "link.cancel": "Cancel",
   "link.cancelling": "Cancelling",

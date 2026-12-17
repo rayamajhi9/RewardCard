@@ -64,7 +64,7 @@ export function PhoneLinkOffer({
       <p className="flex items-center gap-2 text-sm font-medium">
         <Link2 aria-hidden size={16} /> This customer can link this card to their RewardCard account
       </p>
-      <p className="text-xs text-subtle">Ask for the 6-digit code shown on their phone under My cards, then type it here.</p>
+      <p className="text-xs text-subtle">Only if this is the person this card belongs to: ask for the 6-digit code on their phone under My cards, then type it here. Only this shop&apos;s card moves.</p>
       <div className="flex gap-2">
         <label className="sr-only" htmlFor="link-code">
           Link code

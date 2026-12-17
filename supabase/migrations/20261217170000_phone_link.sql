@@ -1,24 +1,29 @@
 -- Phase 5 task 6: phone linking. A person enrolled at a till by phone has a card
 -- that no RewardCard account can see. They add that number in My cards, get a
--- 6-digit code, and show it at one of those shops: staff type it and the phone's
--- cards move into the account.
+-- 6-digit code, and show it at the shop: staff type it and that shop's card moves
+-- into the account.
 --
+-- * The code proves who holds the account, not who holds the phone (there is no
+--   SMS yet). So a till moves only ITS OWN shop's card, after its staff see the
+--   person in front of them; cards at other shops stay put until each shop links
+--   them. Only active shops can link. A shop someone set up for themselves can't
+--   pull in other shops' cards.
 -- * request_phone_link(phone) always answers the same way, so it doesn't tell
 --   anyone whether a number is known.
--- * The till only sees "this member can link" when an account is waiting for this
---   exact number; the code proves the account holder is at the counter.
 -- * 5 wrong codes or 30 minutes end the request.
--- * Refused if the account and the phone-only record both have a card at the same
---   shop (RewardCard support merges those by hand), or if two accounts wait for
---   the same number.
+-- * Refused if the account already has a card at this shop (support merges by
+--   hand), if two accounts wait for the same number, or if the phone record also
+--   has an email (that person signs in with the email instead).
 -- * Balances, ledgers, orders and vouchers belong to the card (membership), so they
---   move with it untouched. The phone-only record is then removed and its consent
---   history re-pointed to the account; the link itself is logged ('phone_link').
+--   move with it untouched. Every link is kept in the append-only phone_links table
+--   (who, where, which card, from which record). When the phone record has no cards
+--   left it is removed and the number becomes the account's phone (if it has none).
 --
--- Rollback (links already made stay made):
---   drop function if exists request_phone_link(text), cancel_phone_link(), till_phone_link_offer(uuid, uuid), phone_link_target(uuid, uuid),
---     till_link_phone(uuid, uuid, text);
---   re-run my_profile from 20261217120000 and consent_append_only from 20261217120000;
+-- Rollback (links already made stay made; phone_links keeps the record):
+--   drop function if exists request_phone_link(text), cancel_phone_link(), till_phone_link_offer(uuid, uuid),
+--     phone_link_target(uuid, uuid), till_link_phone(uuid, uuid, text);
+--   re-run my_profile and consent_append_only from 20261217120000;
+--   (keep the phone_links table: it records which cards moved)
 --   alter table customers drop column if exists phone_link_pending, drop column if exists phone_link_code,
 --     drop column if exists phone_link_expires, drop column if exists phone_link_tries;
 
@@ -81,7 +86,9 @@ language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare ph text;
 begin
   select c.id, c.phone into phone_cust, ph from memberships mb join customers c on c.id = mb.customer_id
-   where mb.id = p_membership and mb.merchant_id = p_merchant and c.user_id is null and c.phone is not null;
+    join merchants m on m.id = mb.merchant_id
+   where mb.id = p_membership and mb.merchant_id = p_merchant and m.status = 'active'
+     and c.user_id is null and c.phone is not null and c.email is null;
   if phone_cust is null then waiting := 0; return; end if;
   select count(*), min(id::text)::uuid into waiting, account from customers
    where phone_link_pending = ph and phone_link_expires > now() and user_id is not null;
@@ -97,11 +104,34 @@ end $$;
 revoke all on function till_phone_link_offer(uuid, uuid) from public, anon;
 grant execute on function till_phone_link_offer(uuid, uuid) to authenticated;
 
+-- every link made, kept for good (who, where, which card, from which record)
+create table if not exists phone_links (
+  id                bigint generated always as identity primary key,
+  at                timestamptz not null default now(),
+  merchant_id       uuid not null,
+  outlet_id         uuid,
+  created_by        uuid not null,
+  account_id        uuid not null,      -- customers.id the card moved to
+  phone_customer_id uuid not null,      -- customers.id it moved from (removed once empty)
+  membership_id     uuid not null,
+  phone             text not null
+);
+alter table phone_links enable row level security;
+revoke all on phone_links from anon, authenticated;
+create or replace function phone_links_append_only() returns trigger language plpgsql as $$
+begin
+  raise exception 'Phone links can''t be changed.' using errcode = '42501';
+end $$;
+revoke all on function phone_links_append_only() from public, anon, authenticated;
+drop trigger if exists phone_links_append_only on phone_links;
+create trigger phone_links_append_only before update or delete on phone_links
+  for each row execute function phone_links_append_only();
+
 -- staff type the code the customer shows them: 'linked', or 'wrong_code' (the try is
 -- counted; after 5 the request ends and the customer asks for a new code)
 create or replace function till_link_phone(p_merchant uuid, p_membership uuid, p_code text) returns text
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare t record; a customers; p customers;
+declare t record; a customers; p customers; left_over int; outlet uuid;
 begin
   if not is_staff(p_merchant) then raise exception 'not staff of this merchant' using errcode = '42501'; end if;
   select * into t from phone_link_target(p_merchant, p_membership);
@@ -113,6 +143,13 @@ begin
   end if;
   select * into a from customers where id = t.account for update;
   select * into p from customers where id = t.phone_cust for update;
+  perform 1 from memberships where id = p_membership for update;
+  -- re-check under the locks: another till or the customer may have changed things
+  if p.id is null or p.user_id is not null or p.email is not null
+     or a.phone_link_pending is distinct from p.phone or not (a.phone_link_expires > now())
+     or not exists (select 1 from memberships where id = p_membership and customer_id = p.id and merchant_id = p_merchant) then
+    raise exception 'This link request changed while you were typing. Ask the customer to check the code in My cards and try again.';
+  end if;
   if a.phone_link_code is distinct from regexp_replace(coalesce(p_code, ''), '\D', '', 'g') then
     update customers set phone_link_tries = phone_link_tries + 1,
            phone_link_expires = case when phone_link_tries + 1 >= 5 then now() else phone_link_expires end
@@ -120,30 +157,46 @@ begin
     -- the failed try must be kept, so report it without raising
     return 'wrong_code';
   end if;
-  if exists (select 1 from memberships x join memberships y on y.merchant_id = x.merchant_id
-              where x.customer_id = a.id and y.customer_id = p.id) then
+  if exists (select 1 from memberships where customer_id = a.id and merchant_id = p_merchant) then
     raise exception 'This customer already has a card here on their account, so the two can''t be joined at the till. Ask them to contact RewardCard support.';
   end if;
-  update memberships set customer_id = a.id where customer_id = p.id;
-  update consent_events set customer_id = a.id where customer_id = p.id;
-  delete from customers where id = p.id;
-  update customers
-     set phone = p.phone, phone_raw = coalesce(phone_raw, p.phone_raw), birthdate = coalesce(birthdate, p.birthdate),
-         phone_link_pending = null, phone_link_code = null, phone_link_expires = null, phone_link_tries = 0
-   where id = a.id;
+
+  -- only this shop's card moves
+  update memberships set customer_id = a.id where id = p_membership;
+  outlet := (select outlet_id from staff where merchant_id = p_merchant and user_id = auth.uid());
+  insert into phone_links (merchant_id, outlet_id, created_by, account_id, phone_customer_id, membership_id, phone)
+  values (p_merchant, outlet, auth.uid(), a.id, p.id, p_membership, p.phone);
+  -- this shop's consent history for the card follows it
+  perform set_config('rewardcard.merge_from', p.id::text, true);
+  perform set_config('rewardcard.merge_to', a.id::text, true);
+  update consent_events set customer_id = a.id where customer_id = p.id and merchant_id = p_merchant;
+  perform set_config('rewardcard.merge_from', '', true);
+  perform set_config('rewardcard.merge_to', '', true);
   insert into consent_events (customer_id, merchant_id, choice, old_value, new_value, actor)
   values (a.id, p_merchant, 'phone_link', null, p.phone, auth.uid());
+
+  select count(*) into left_over from memberships where customer_id = p.id;
+  if left_over = 0 then
+    -- nothing left on the phone record: remove it and give the account the number
+    delete from customers where id = p.id;
+    update customers
+       set phone = coalesce(phone, p.phone), phone_raw = coalesce(phone_raw, p.phone_raw), birthdate = coalesce(birthdate, p.birthdate),
+           phone_link_pending = null, phone_link_code = null, phone_link_expires = null, phone_link_tries = 0
+     where id = a.id;
+  end if;
+  -- otherwise the request stays open, so the customer can link at their other shops
   return 'linked';
 end $$;
 revoke all on function till_link_phone(uuid, uuid, text) from public, anon;
 grant execute on function till_link_phone(uuid, uuid, text) to authenticated;
 
--- the consent log may re-point a merged record's rows (only server code can write it)
+-- the consent log may re-point rows only during a phone link (till_link_phone sets the pair for its transaction)
 create or replace function consent_append_only() returns trigger language plpgsql as $$
 begin
   if tg_op = 'UPDATE'
      and (new.customer_id is null or new.customer_id = old.customer_id
-          or (current_user not in ('authenticated', 'anon') and old.customer_id is not null))
+          or (old.customer_id::text = nullif(current_setting('rewardcard.merge_from', true), '')
+              and new.customer_id::text = nullif(current_setting('rewardcard.merge_to', true), '')))
      and (new.merchant_id is null or new.merchant_id = old.merchant_id)
      and (new.id, new.at, new.choice, new.old_value, new.new_value, new.actor)
          is not distinct from (old.id, old.at, old.choice, old.old_value, old.new_value, old.actor) then
