@@ -35,18 +35,22 @@ export default async function MyCards() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/me");
-  const [{ data: me }, { data, error }, { count: staffCount }] = await Promise.all([
+  const [{ data: me }, { data, error }, staffRes, { data: isAdmin }] = await Promise.all([
     supabase.rpc("my_profile"),
     supabase.rpc("my_cards"),
     supabase.from("staff").select("merchant_id", { count: "exact", head: true }).eq("user_id", user.id),
+    supabase.rpc("is_platform_admin"),
   ]);
   if (error) throw error;
+  if (staffRes.error) throw staffRes.error;
+  const staffCount = staffRes.count;
   const profile = me as { name: string | null; preferred_language: string | null } | null;
   const { lang, t } = await requestT({ customer: profile?.preferred_language });
   const locale = localeOf(lang);
   const cards = (data ?? []) as Card[];
   // staff who hold no cards themselves came to sign in to their business
   if (cards.length === 0 && (staffCount ?? 0) > 0) redirect("/dashboard");
+  if (cards.length === 0 && isAdmin === true) redirect("/admin");
 
   return (
     <div lang={lang} className="min-h-screen bg-bg">
@@ -67,7 +71,15 @@ export default async function MyCards() {
           <p className="mt-1 text-sm text-muted">{t("me.intro")}</p>
         </div>
         {cards.length === 0 ? (
-          <div className="panel"><EmptyState icon={CreditCard} title={t("me.emptyTitle")}>{t("me.emptyBody")}</EmptyState></div>
+          <div className="panel">
+            <EmptyState
+              icon={CreditCard}
+              title={t("me.emptyTitle")}
+              action={<Link href="/dashboard" className="btn-quiet btn-sm">{t("me.business")}</Link>}
+            >
+              {t("me.emptyBody")}
+            </EmptyState>
+          </div>
         ) : (
           <ul className="flex flex-col gap-3">
             {cards.map((c) => {

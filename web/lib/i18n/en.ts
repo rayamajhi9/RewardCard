@@ -168,6 +168,7 @@ export const en = {
   "me.unread": { one: "{count} new message", other: "{count} new messages" },
   "me.paused": "Paused",
   "me.open": "Open card",
+  "me.business": "Run a shop? Set up your business",
   "me.staffLink": "Go to your business dashboard",
 
   "login.footer": "The same sign-in works for shop staff and for customers. No password needed.",
