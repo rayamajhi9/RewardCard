@@ -55,6 +55,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, card code with QR and "Get a new code", history, offers) |
 | `/me` | signed-in customer | My cards: every card the person holds, one per shop with its own balance, next reward, vouchers and messages; "Cards added with your phone number" gives a code to link phone-enrolled cards at the till. Default page after sign-in; staff with no cards go on to `/dashboard` |
 | `/c/[code]` | public / signed-in customer | Outlet check-in from the counter poster: sign in, tap Check in (joins the shop if needed, once a day, check-in points if the shop has that rule) |
+| `/shops` | public | Directory of active shops that chose to be listed (Settings), search by name and city, link to each shop's card page |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
 | `/m/[slug]/inbox` | member | Notifications |
 | `/m/[slug]/leaderboard` | member | Monthly top 10 (first name + last initial, opt-out) |

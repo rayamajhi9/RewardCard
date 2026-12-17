@@ -19,8 +19,9 @@ export default function Home() {
           </Link>
         </div>
         <p className="text-sm text-subtle">
-          Customers: <Link href="/me" className="font-medium text-accent hover:underline">see all your cards</Link>, or open your
-          shop&apos;s RewardCard link.
+          Customers: <Link href="/me" className="font-medium text-accent hover:underline">see all your cards</Link>,{" "}
+          <Link href="/shops" className="font-medium text-accent hover:underline">find a shop</Link>, or open your shop&apos;s
+          RewardCard link.
         </p>
       </div>
       <div aria-hidden className="mx-auto w-full max-w-sm rotate-[-2deg]">
