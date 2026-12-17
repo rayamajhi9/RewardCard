@@ -19,7 +19,7 @@ type OrderRow = {
   discount_minor: number;
   net_minor: number;
   voided_at: string | null;
-  membership: { customer: { name: string | null } | null } | null;
+  membership: { shop_name: string | null; customer: { name: string | null } | null } | null;
 };
 
 type Kpis = {
@@ -64,7 +64,7 @@ export default async function Overview() {
     supabase
       .from("orders")
       .select(
-        "id, external_ref, ordered_at, amount_minor, discount_minor, net_minor, voided_at, membership:memberships(customer:customers(name))",
+        "id, external_ref, ordered_at, amount_minor, discount_minor, net_minor, voided_at, membership:memberships(shop_name, customer:customers(name))",
       )
       .eq("merchant_id", merchant.id)
       .order("ordered_at", { ascending: false })
@@ -159,7 +159,7 @@ export default async function Overview() {
               {recent.map((o) => (
                 <li key={o.id} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{o.membership?.customer?.name || "Walk-in customer"}</p>
+                    <p className="truncate text-sm font-medium">{o.membership?.shop_name || o.membership?.customer?.name || "Walk-in customer"}</p>
                     <p className="truncate text-xs text-subtle">
                       {new Date(o.ordered_at).toLocaleString("en-GB", {
                         dateStyle: "medium",

@@ -17,7 +17,7 @@ type Row = {
   points: number;
   created_at: string;
   reward: { name: string } | null;
-  membership: { id: string; customer: { name: string | null; email: string | null } | null } | null;
+  membership: { id: string; shop_name: string | null; customer: { name: string | null; email: string | null } | null } | null;
 };
 
 const STATUS: Record<string, { label: string; badge: string }> = {
@@ -37,7 +37,7 @@ export default async function VouchersPage({ searchParams }: PageProps<"/dashboa
   const { data, error } = await supabase
     .from("redemptions")
     .select(
-      "id, claim_code, status, points, created_at, reward:rewards(name), membership:memberships(id, customer:customers(name, email))",
+      "id, claim_code, status, points, created_at, reward:rewards(name), membership:memberships(id, shop_name, customer:customers(name, email))",
     )
     .eq("merchant_id", merchant.id)
     .not("reward_id", "is", null)
@@ -119,7 +119,7 @@ export default async function VouchersPage({ searchParams }: PageProps<"/dashboa
                       <td data-label="Customer">
                         {r.membership ? (
                           <Link href={`/dashboard/customers/${r.membership.id}`} className="hover:text-accent hover:underline">
-                            {c?.name || c?.email || "Member"}
+                            {r.membership?.shop_name || c?.name || c?.email || "Member"}
                           </Link>
                         ) : (
                           "Member"

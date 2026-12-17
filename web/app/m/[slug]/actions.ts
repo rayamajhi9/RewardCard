@@ -26,12 +26,16 @@ async function myMembership(slug: string) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error(t("common.signInAgain"));
   // filter on the signed-in customer: staff can read every membership of their shop
-  const { data } = await supabase
-    .from("memberships")
-    .select("id, merchant:merchants!inner(slug), customer:customers!inner(user_id)")
-    .eq("merchant.slug", slug)
-    .eq("customer.user_id", user.id)
-    .maybeSingle();
+  const { data: me } = await supabase.rpc("my_profile");
+  const customerId = (me as { id?: string } | null)?.id;
+  const { data } = customerId
+    ? await supabase
+        .from("memberships")
+        .select("id, merchant:merchants!inner(slug)")
+        .eq("merchant.slug", slug)
+        .eq("customer_id", customerId)
+        .maybeSingle()
+    : { data: null };
   if (!data) throw new Error(t("common.joinFirst"));
   return { supabase, membershipId: data.id as string, t };
 }

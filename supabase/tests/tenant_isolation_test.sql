@@ -56,7 +56,7 @@ create function pg_temp.b_private_rows() returns int language sql as $$
         + (select count(*) from memberships where merchant_id = (select b from ids))
         + (select count(*) from customers c where exists
              (select 1 from memberships m where m.customer_id = c.id and m.merchant_id = (select b from ids))
-             and c.user_id is distinct from auth.uid())
+             and c.id is distinct from my_customer_id())
         + (select count(*) from orders where merchant_id = (select b from ids))
         + (select count(*) from redemptions where merchant_id = (select b from ids))
         + (select count(*) from points_ledger where merchant_id = (select b from ids))

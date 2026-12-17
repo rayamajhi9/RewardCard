@@ -33,3 +33,18 @@ export async function giveReward(
   revalidatePath("/dashboard/vouchers");
   return { code: data?.claim_code ?? undefined };
 }
+
+// The name this shop uses for the member. The customer's own name, on their
+// account, is theirs to change; this one is only seen by this shop's staff.
+export async function renameMember(_: { ok?: string; error?: string } | null, form: FormData): Promise<{ ok?: string; error?: string }> {
+  const { supabase } = await requireStaffMerchant();
+  const membership = String(form.get("membership") ?? "");
+  const { error } = await supabase.rpc("set_member_name", {
+    p_membership: membership,
+    p_name: String(form.get("name") ?? "").trim().slice(0, 120),
+  });
+  if (error) return { error: error.message };
+  revalidatePath(`/dashboard/customers/${membership}`);
+  revalidatePath("/dashboard/customers");
+  return { ok: "Name saved." };
+}

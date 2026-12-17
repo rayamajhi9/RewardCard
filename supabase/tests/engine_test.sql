@@ -2,7 +2,7 @@
 -- Checks the points engine against the LoyaltyPulse prototype's own numbers,
 -- plus retries, tenant isolation and the append-only ledger.
 begin;
-select plan(21);
+select plan(22);
 
 insert into auth.users (id, email, aud, role) values
   ('00000000-0000-0000-0000-0000000000a1', 'owner@example.test', 'authenticated', 'authenticated'),
@@ -56,7 +56,8 @@ set local role authenticated;
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000c1');
 select is((select count(*)::int from memberships), 0, 'before linking, the customer sees no card');
 select is(join_merchant('proto-cafe', 'Someone Else'), (select member from ids), 'joining links the card staff created for this email');
-select is((select name from customers), 'Elena', 'joining keeps the name staff entered');
+select is((select my_profile()->>'name'), 'Someone Else', 'the customer''s own name is the one they typed');
+select is((select shop_name from memberships), 'Elena', 'the shop keeps the name its staff entered');
 select is((select points_balance from memberships), 285, 'the customer sees their balance');
 select throws_ok($$ select record_order((select merchant from ids), (select member from ids), 100000, 'HACK') $$,
   null, 'a customer cannot record orders');

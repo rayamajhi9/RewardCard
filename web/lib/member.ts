@@ -45,7 +45,8 @@ export const getMemberContext = cache(async (slug: string) => {
   }
   const [{ data: staffRow }, { data: me }] = await Promise.all([
     supabase.from("staff").select("role").eq("merchant_id", merchant.id).eq("user_id", user.id).maybeSingle(),
-    supabase.from("customers").select("id, name, preferred_language").eq("user_id", user.id).maybeSingle(),
+    // the customer's own row (staff can't read user_id or language through the API)
+    supabase.rpc("my_profile"),
   ]);
   const { data: membership } = me
     ? await supabase
