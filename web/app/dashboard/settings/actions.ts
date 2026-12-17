@@ -80,3 +80,22 @@ export async function activateShop(): Promise<SaveResult> {
   revalidatePath("/", "layout");
   return { ok: "Your shop is open. Customers can now join." };
 }
+
+// ---------------------------------------------------------------- network (Phase 6)
+// The database checks the role, the plan, the currency and one-network-at-a-time.
+
+export async function applyToNetwork(_: SaveResult, form: FormData): Promise<SaveResult> {
+  const { supabase, merchant } = await requireStaffMerchant();
+  const { error } = await supabase.rpc("network_apply", { p_merchant: merchant.id, p_network: text(form, "network").slice(0, 64) });
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/settings");
+  return { ok: "Application sent. The network's admins decide; you'll see their answer here." };
+}
+
+export async function leaveNetwork(): Promise<SaveResult> {
+  const { supabase, merchant } = await requireStaffMerchant();
+  const { error } = await supabase.rpc("network_leave", { p_merchant: merchant.id });
+  if (error) return { error: error.message };
+  revalidatePath("/dashboard/settings");
+  return { ok: "Done. Your shop is no longer in the network." };
+}
