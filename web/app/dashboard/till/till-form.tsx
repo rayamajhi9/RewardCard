@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { commitSale, voidSale, type RewardOption, type SaleQuote, type SaleResult, type VoucherOption } from "./actions";
 import { createClient } from "@/lib/supabase/client";
-import { ScanCardButton } from "./scan-card";
+import { Scanner, useCameraSupported } from "./scan-card";
 import { formatCardCode, parseCardCode } from "@/lib/card-code";
 import { formatMoney, formatPoints, toMinor } from "@/lib/money";
-import { CheckCircle2, Loader2, Lock, Search, Ticket, X } from "lucide-react";
+import { CheckCircle2, Keyboard, Loader2, Lock, ScanLine, Search, Ticket, X } from "lucide-react";
 
 export type Member = { id: string; name: string; contact: string; points: number };
 
@@ -104,6 +104,9 @@ export default function TillForm({
   const [nonce, setNonce] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [codeMiss, setCodeMiss] = useState<string | null>(null);
+  // how staff find the customer: type (or a USB scanner) or the device's camera
+  const [lookup, setLookup] = useState<"type" | "scan">("type");
+  const cameraOk = useCameraSupported();
   const [saving, startSaving] = useTransition();
   const [last, setLast] = useState<{ sale: SaleResult; name: string } | null>(null);
   const [voidState, setVoidState] = useState<"idle" | "asking" | "done" | string>("idle");
@@ -376,9 +379,59 @@ export default function TillForm({
         <section aria-label="Customer and bill" className="flex flex-col gap-4">
           {!member ? (
             <div className="card flex flex-col gap-3">
-              <label className="label" htmlFor="till-search">
-                Customer
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="label mb-0" htmlFor="till-search">
+                  Customer
+                </label>
+                <div role="group" aria-label="Find the customer by" className="inline-flex rounded-[var(--radius-control)] border border-line p-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={lookup === "type"}
+                    onClick={() => {
+                      setLookup("type");
+                      requestAnimationFrame(() => searchRef.current?.focus());
+                    }}
+                    className={`flex min-h-9 items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-3 text-sm ${
+                      lookup === "type" ? "bg-accent text-on-accent" : "text-muted hover:bg-surface-muted"
+                    }`}
+                  >
+                    <Keyboard aria-hidden size={16} /> Type
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={lookup === "scan"}
+                    onClick={() => {
+                      setLookup("scan");
+                      setCodeMiss(null);
+                    }}
+                    className={`flex min-h-9 items-center gap-1.5 rounded-[calc(var(--radius-control)-2px)] px-3 text-sm ${
+                      lookup === "scan" ? "bg-accent text-on-accent" : "text-muted hover:bg-surface-muted"
+                    }`}
+                  >
+                    <ScanLine aria-hidden size={16} /> Scan QR
+                  </button>
+                </div>
+              </div>
+              {lookup === "scan" ? (
+                cameraOk ? (
+                  <div className="flex flex-col gap-2">
+                    <Scanner
+                      onCode={(c) => {
+                        setLookup("type");
+                        setSearch(c);
+                        setCodeMiss(null);
+                        void onSearchEnter(c);
+                      }}
+                    />
+                    <p className="text-xs text-subtle">Point the camera at the QR code on the customer&apos;s card.</p>
+                  </div>
+                ) : (
+                  <p className="rounded-[var(--radius-control)] border border-dashed border-line-input p-3 text-sm text-muted">
+                    This browser can&apos;t open the camera here. Open the Till on the https site, or choose Type and enter the code.
+                  </p>
+                )
+              ) : (
+                <>
               <div className="relative">
                 <Search aria-hidden size={16} className="pointer-events-none absolute left-3 top-3 text-subtle" />
                 <input
@@ -388,7 +441,7 @@ export default function TillForm({
                   autoFocus
                   autoComplete="off"
                   className="input pl-9"
-                  placeholder="Scan or type card code, voucher, phone or name"
+                  placeholder="Card code, voucher, phone or name"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -436,13 +489,8 @@ export default function TillForm({
                 </p>
               )}
               {search && matches[0] && <p className="text-xs text-subtle">Enter picks the first match.</p>}
-              <ScanCardButton
-                onCode={(c) => {
-                  setSearch(c);
-                  setCodeMiss(null);
-                  void onSearchEnter(c);
-                }}
-              />
+                </>
+              )}
             </div>
           ) : (
             <div className="card flex flex-col gap-1">

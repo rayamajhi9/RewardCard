@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ScanLine } from "lucide-react";
-import { Dialog } from "@/components/ui/dialog";
 
 // Uses the browser's own BarcodeDetector where it reads QR codes (Chrome on Android,
 // macOS and ChromeOS); elsewhere (Safari on iPhone, Chrome, Edge and Firefox on Windows)
 // a QR reader in JavaScript (jsQR), loaded only when the camera opens. Hidden without a camera API
 // (e.g. a page not served over https): a USB scanner or typing the code still works.
+// The Till shows the camera inline when staff choose "Scan QR".
 type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
 type DetectorCtor = (new (o: { formats: string[] }) => Detector) & { getSupportedFormats?: () => Promise<string[]> };
 const detectorCtor = () =>
@@ -15,37 +14,12 @@ const detectorCtor = () =>
 
 const noop = () => () => {};
 
-export function ScanCardButton({ onCode }: { onCode: (code: string) => void }) {
-  const supported = useSyncExternalStore(
-    noop,
-    () => !!navigator.mediaDevices?.getUserMedia,
-    () => false,
-  );
-  const [open, setOpen] = useState(false);
-  if (!supported) return null;
-  return (
-    <>
-      <button type="button" className="btn-quiet self-start text-sm" onClick={() => setOpen(true)}>
-        <ScanLine aria-hidden size={16} /> Scan card with camera
-      </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Scan the customer's card" labelledBy="scan-title">
-        {open && (
-          <Scanner
-            onCode={(c) => {
-              setOpen(false);
-              onCode(c);
-            }}
-          />
-        )}
-        <button type="button" className="btn-quiet self-end" onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-      </Dialog>
-    </>
-  );
+// whether this browser can open a camera at all (it can't over plain http)
+export function useCameraSupported() {
+  return useSyncExternalStore(noop, () => !!navigator.mediaDevices?.getUserMedia, () => false);
 }
 
-function Scanner({ onCode }: { onCode: (code: string) => void }) {
+export function Scanner({ onCode }: { onCode: (code: string) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const done = useRef(onCode);
   useEffect(() => {
