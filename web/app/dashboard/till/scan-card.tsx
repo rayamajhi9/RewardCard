@@ -4,10 +4,12 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ScanLine } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 
-// BarcodeDetector is in Chrome on Android, macOS and ChromeOS, and in Safari 17+.
-// Elsewhere the button is hidden: a USB/Bluetooth scanner or typing the code still works.
+// Uses the browser's own BarcodeDetector where it reads QR codes (Chrome on Android,
+// macOS and ChromeOS); elsewhere (Safari on iPhone, Chrome, Edge and Firefox on Windows)
+// a QR reader in JavaScript (jsQR), loaded only when the camera opens. Hidden without a camera API
+// (e.g. a page not served over https): a USB scanner or typing the code still works.
 type Detector = { detect: (v: HTMLVideoElement) => Promise<{ rawValue: string }[]> };
-type DetectorCtor = new (o: { formats: string[] }) => Detector;
+type DetectorCtor = (new (o: { formats: string[] }) => Detector) & { getSupportedFormats?: () => Promise<string[]> };
 const detectorCtor = () =>
   typeof window === "undefined" ? null : ((window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector ?? null);
 
@@ -16,7 +18,7 @@ const noop = () => () => {};
 export function ScanCardButton({ onCode }: { onCode: (code: string) => void }) {
   const supported = useSyncExternalStore(
     noop,
-    () => !!detectorCtor() && !!navigator.mediaDevices?.getUserMedia,
+    () => !!navigator.mediaDevices?.getUserMedia,
     () => false,
   );
   const [open, setOpen] = useState(false);
@@ -55,10 +57,27 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const Ctor = detectorCtor();
-    if (!Ctor) return;
-    const detector = new Ctor({ formats: ["qr_code"] });
+    let native: Detector | null = null;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    let jsQR: typeof import("jsqr").default | null = null;
+    // one frame: the browser's detector, or jsQR on a downscaled copy of the frame
+    const read = async (v: HTMLVideoElement): Promise<string | null> => {
+      if (native) return (await native.detect(v))[0]?.rawValue ?? null;
+      if (!jsQR || !ctx || !v.videoWidth) return null;
+      const scale = Math.min(1, 640 / v.videoWidth);
+      canvas.width = Math.round(v.videoWidth * scale);
+      canvas.height = Math.round(v.videoHeight * scale);
+      ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data ?? null;
+    };
     (async () => {
       try {
+        // some browsers have the API but can't read QR codes with it
+        const formats = Ctor ? await Ctor.getSupportedFormats?.().catch(() => []) : [];
+        if (Ctor && formats?.includes("qr_code")) native = new Ctor({ formats: ["qr_code"] });
+        else jsQR = (await import("jsqr")).default;
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
         if (stopped || !video.current) return;
         video.current.srcObject = stream;
@@ -66,8 +85,8 @@ function Scanner({ onCode }: { onCode: (code: string) => void }) {
         const tick = async () => {
           if (stopped || !video.current) return;
           try {
-            const [hit] = await detector.detect(video.current);
-            if (hit?.rawValue) return done.current(hit.rawValue.trim().slice(0, 64));
+            const hit = await read(video.current);
+            if (hit) return done.current(hit.trim().slice(0, 64));
           } catch {
             // a frame that can't be read yet; try the next one
           }
