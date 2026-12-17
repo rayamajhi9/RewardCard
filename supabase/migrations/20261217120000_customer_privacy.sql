@@ -10,8 +10,9 @@
 --   current customers.name, so every shop keeps seeing what it sees today.
 -- * enrol_member: a name typed by staff goes to shop_name only; a new customers
 --   row no longer takes it. The answer is the same for new and known people.
--- * Column grants: signed-in users can read only id, name, email, phone,
---   birthdate and timestamps of customers rows (RLS still limits which rows).
+-- * Column grants: signed-in users can read only id, name, email, phone and
+--   birthdate of customers rows (not when the row was made, which would show
+--   that a person is known elsewhere) (RLS still limits which rows).
 --   user_id, phone_raw and preferred_language are no longer readable through
 --   the API; the customer's own pages read them through my_profile().
 -- * consent_events: append-only log of marketing and leaderboard choices,
@@ -23,6 +24,7 @@
 --   drop trigger if exists memberships_consent_log on memberships;
 --   drop function if exists memberships_consent_log(), set_member_name(uuid, text), my_profile();
 --   drop table if exists consent_events;
+--   (customers.name of never-signed-in people was cleared; it is still in memberships.shop_name)
 --   re-run enrol_member from 20261216180000_phones.sql and search_members from 20261216110000_member_search_kpis.sql;
 --   alter table memberships drop column if exists shop_name;
 
@@ -30,10 +32,13 @@ alter table memberships add column if not exists shop_name text check (length(sh
 update memberships mb set shop_name = c.name
   from customers c
  where c.id = mb.customer_id and mb.shop_name is null and nullif(trim(c.name), '') is not null;
+-- a person who never signed in didn't choose their name: staff typed it, and it now
+-- lives in that shop's shop_name, so other shops no longer see it
+update customers set name = null where user_id is null and name is not null;
 
 -- customers: column-level read access
 revoke select on customers from anon, authenticated;
-grant select (id, name, email, phone, birthdate, created_at, updated_at) on customers to authenticated;
+grant select (id, name, email, phone, birthdate) on customers to authenticated;
 
 -- the signed-in customer's own profile
 create or replace function my_profile() returns jsonb
@@ -126,8 +131,9 @@ end $$;
 create table if not exists consent_events (
   id          bigint generated always as identity primary key,
   at          timestamptz not null default now(),
-  customer_id uuid not null references customers(id) on delete cascade,
-  merchant_id uuid references merchants(id) on delete cascade,
+  -- set to null (not deleted) when the customer or shop is removed, so the log stays whole
+  customer_id uuid references customers(id) on delete set null,
+  merchant_id uuid references merchants(id) on delete set null,
   choice      text not null,      -- marketing | leaderboard | ...
   old_value   text,
   new_value   text,
@@ -139,6 +145,14 @@ revoke all on consent_events from anon, authenticated;
 
 create or replace function consent_append_only() returns trigger language plpgsql as $$
 begin
+  -- the only change allowed: a removed customer or shop is set to null by its foreign key
+  if tg_op = 'UPDATE'
+     and (new.customer_id is null or new.customer_id = old.customer_id)
+     and (new.merchant_id is null or new.merchant_id = old.merchant_id)
+     and (new.id, new.at, new.choice, new.old_value, new.new_value, new.actor)
+         is not distinct from (old.id, old.at, old.choice, old.old_value, old.new_value, old.actor) then
+    return new;
+  end if;
   raise exception 'The consent log can''t be changed.' using errcode = '42501';
 end $$;
 revoke all on function consent_append_only() from public, anon, authenticated;
@@ -150,9 +164,10 @@ create or replace function memberships_consent_log() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if tg_op = 'INSERT' then
+    -- the starting values when a card is made: not a choice anyone made, so no actor
     insert into consent_events (customer_id, merchant_id, choice, old_value, new_value, actor) values
-      (new.customer_id, new.merchant_id, 'marketing', null, new.marketing_opt_in::text, auth.uid()),
-      (new.customer_id, new.merchant_id, 'leaderboard', null, new.show_on_leaderboard::text, auth.uid());
+      (new.customer_id, new.merchant_id, 'marketing', null, new.marketing_opt_in::text, null),
+      (new.customer_id, new.merchant_id, 'leaderboard', null, new.show_on_leaderboard::text, null);
     return new;
   end if;
   if new.marketing_opt_in is distinct from old.marketing_opt_in then

@@ -1,7 +1,7 @@
 -- Run with: npx supabase test db
 -- Phase 5 task 1: one customer, two shops; each shop sees only its own relationship.
 begin;
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, email, aud, role, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000c5a01', 'cp-owner-a@example.test', 'authenticated', 'authenticated', now()),
@@ -43,6 +43,7 @@ select throws_ok($$ select user_id from customers $$, '42501', null, 'staff can'
 select throws_ok($$ select phone_raw from customers $$, '42501', null, 'staff can''t read the original phone');
 select throws_ok($$ select preferred_language from customers $$, '42501', null, 'staff can''t read the language');
 select is((select email::text from customers), 'cp-ram@example.test', 'staff still see their member''s email');
+select throws_ok($$ select created_at from customers $$, '42501', null, 'staff can''t see when the person first joined RewardCard');
 select throws_ok($$ select set_member_name(ma, 'Hacked') from t $$, '42501', null, 'shop B can''t rename shop A''s member');
 select lives_ok($$ select set_member_name(mb, 'Ram (tea)') from t $$, 'shop B renames its own member');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000c5a01');
@@ -63,6 +64,9 @@ select is((select string_agg(choice || ':' || coalesce(old_value, '-') || '>' ||
              from consent_events where merchant_id = (select a from t) and old_value is not null),
           'marketing:false>true,leaderboard:true>false', 'both changes are in the consent log');
 select throws_ok($$ delete from consent_events $$, '42501', null, 'the consent log can''t be changed');
+select throws_ok($$ update consent_events set new_value = 'true' $$, '42501', null, 'nor edited');
+delete from customers where email = 'cp-new@example.test';
+select ok((select count(*) from consent_events where customer_id is null) >= 2, 'removing a customer keeps the log, without the link');
 
 select * from finish();
 rollback;

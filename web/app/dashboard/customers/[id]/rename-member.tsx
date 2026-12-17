@@ -9,7 +9,7 @@ export function RenameMember({ membership, name }: { membership: string; name: s
     <DialogForm
       label="Change name"
       title="Name at this shop"
-      intro="Only your shop's staff see this name. The customer's own name on their RewardCard account doesn't change."
+      intro="Your shop's staff and the customer can see this name; other shops can't. The customer's own name on their RewardCard account doesn't change."
       submitLabel="Save name"
       action={renameMember}
     >
