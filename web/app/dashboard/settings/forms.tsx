@@ -3,7 +3,7 @@
 import { useActionState, useState, useTransition } from "react";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
-import { activateShop, saveBranding, saveProfile, saveProgramme, type SaveResult } from "./actions";
+import { activateShop, saveBranding, saveDirectory, saveProfile, saveProgramme, type SaveResult } from "./actions";
 import { DEFAULT_ACCENT, brandColorProblem, brandStyle } from "@/lib/brand";
 import { LANGUAGES, LANGUAGE_NAMES } from "@/lib/i18n";
 
@@ -19,6 +19,7 @@ export type MerchantSettings = {
   default_language: string;
   max_redeem_pct: number | null;
   reward_value_loss: "warn" | "block";
+  listed: boolean;
 };
 
 function Result({ state }: { state: SaveResult }) {
@@ -150,6 +151,25 @@ export function ProgrammeForm({ m }: { m: MerchantSettings }) {
         <Result state={state} />
         <div><SubmitButton pendingLabel="Saving…">Save programme settings</SubmitButton></div>
       </div>
+    </form>
+  );
+}
+
+export function DirectoryForm({ m, active }: { m: MerchantSettings; active: boolean }) {
+  const [state, action] = useActionState(saveDirectory, null);
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="listed" defaultChecked={m.listed} className="check mt-0.5" aria-describedby="s-dir-help" />
+        <span>List my shop in the RewardCard directory</span>
+      </label>
+      <p id="s-dir-help" className="text-xs text-subtle">
+        Anyone can then find your shop at /shops by name or city, and join from there. The directory shows your card name,
+        logo and the city of your first outlet, nothing else.
+        {!active && " It appears once the shop is open."}
+      </p>
+      <Result state={state} />
+      <div><SubmitButton pendingLabel="Saving…">Save directory choice</SubmitButton></div>
     </form>
   );
 }
