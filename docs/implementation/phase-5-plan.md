@@ -1,5 +1,5 @@
 # Phase 5 plan: unified customer experience
-Status: draft, waiting for the owner's approval
+Status: approved by the owner on 2026-12-17 (all proposed defaults)
 
 ## Goal and gate
 
