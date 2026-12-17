@@ -135,6 +135,7 @@ A person tied to an outlet (`staff.outlet_id`) acts only there; owners and admin
 
 - **Between shops (Phase 5):** a person has one RewardCard account and one card per shop. A shop's staff see only their own card for the person: balance, history, vouchers, and the person's name, email, phone and birthdate. They never see the person's cards, balances or names at other shops, and enrolling a known person looks exactly like enrolling a new one.
 - **Names:** the name staff type is "the name at this shop", seen only by that shop's staff. The customer's own name is theirs to set; it is what the leaderboard and their card show.
+- **Card codes:** each card (one per shop) has its own 8-character code, shown on the card as text and a QR code. Staff scan it (camera where the browser supports it, or a USB scanner) or type it at the Till; it only finds cards of their own shop. The customer can get a new code at most once a minute, and the old one stops working at once.
 - **Consent:** every change to marketing or leaderboard choices is kept in an append-only log.
 
 - Leaderboard: points **earned** (not balance) in the calendar month in the merchant's time zone; first name + last initial; members can opt out and still see their own rank.

@@ -6,6 +6,7 @@ import OfferPopup from "./offer-popup";
 import { nextMilestone, unlockedRate, type Rule } from "@/lib/engine";
 import { formatMoney, formatPoints } from "@/lib/money";
 import JoinForm from "./join-form";
+import { CardCode } from "./card-code";
 import { LoyaltyCard } from "@/components/loyalty-card";
 import { localeOf, type MessageKey, type T } from "@/lib/i18n";
 
@@ -126,6 +127,7 @@ export default async function MemberCard({ params }: PageProps<"/m/[slug]">) {
         progress={ms && milestone ? { label: milestone, pct: ms.pct } : undefined}
         labels={{ points: t("card.points"), progress: t("card.progressLabel"), worth: t("card.worth") }}
       />
+      <CardCode code={membership.card_code} slug={slug} t={t} />
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[var(--radius-panel)] border border-line bg-line">
         <div className="bg-surface px-4 py-3">
           <dt className="text-xs text-subtle">{t("card.visits")}</dt>

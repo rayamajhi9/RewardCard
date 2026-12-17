@@ -40,6 +40,20 @@ async function myMembership(slug: string) {
   return { supabase, membershipId: data.id as string, t };
 }
 
+// The customer replaces their card code (a lost phone, a shared screenshot).
+export async function newCardCode(_: string | null, form: FormData): Promise<string | null> {
+  const slug = String(form.get("slug") ?? "");
+  try {
+    const { supabase, membershipId } = await myMembership(slug);
+    const { error } = await supabase.rpc("new_card_code", { p_membership: membershipId });
+    if (error) return error.message;
+  } catch (e) {
+    return (e as Error).message;
+  }
+  revalidatePath(`/m/${slug}`);
+  return null;
+}
+
 export type ClaimResult = { error?: string; code?: string } | null;
 
 export async function claimReward(_: ClaimResult, form: FormData): Promise<ClaimResult> {
