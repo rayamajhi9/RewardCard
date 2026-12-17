@@ -10,6 +10,7 @@ import { ActionButton } from "@/components/ui/confirm-action";
 import { Progress } from "@/components/ui/progress";
 import PrintButton from "./print-button";
 import GiveReward from "./give-reward";
+import { RenameMember } from "./rename-member";
 import { markUsed } from "../../vouchers/actions";
 
 const KIND: Record<string, string> = {
@@ -27,7 +28,7 @@ export default async function StatementPage({ params }: PageProps<"/dashboard/cu
   const { supabase, merchant } = await requireStaffMerchant();
   const { data: m } = await supabase
     .from("memberships")
-    .select("id, points_balance, lifetime_spend_minor, visit_count, created_at, customer:customers(name, email, phone)")
+    .select("id, shop_name, points_balance, lifetime_spend_minor, visit_count, created_at, customer:customers(name, email, phone)")
     .eq("id", id)
     .eq("merchant_id", merchant.id)
     .maybeSingle();
@@ -59,7 +60,7 @@ export default async function StatementPage({ params }: PageProps<"/dashboard/cu
   ]);
   const ready = (vouchers ?? []) as unknown as { id: string; claim_code: string; reward: { name: string } | null }[];
   const c = m.customer as unknown as { name: string | null; email: string | null; phone: string | null };
-  const name = c?.name || "Unnamed";
+  const name = m.shop_name || c?.name || "Unnamed";
   const money = (x: number) => formatMoney(x, merchant.currency);
   const earned = (ledger ?? []).filter((l) => l.delta > 0).reduce((a, l) => a + l.delta, 0);
   const spent = (ledger ?? []).filter((l) => l.delta < 0).reduce((a, l) => a - l.delta, 0);
@@ -83,6 +84,7 @@ export default async function StatementPage({ params }: PageProps<"/dashboard/cu
         }
         actions={
           <>
+            <RenameMember membership={m.id} name={m.shop_name} />
             <PrintButton />
             <Link href={`/dashboard/till?member=${m.id}`} className="btn">
               <Calculator aria-hidden size={16} /> Record an order

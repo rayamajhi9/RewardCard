@@ -19,13 +19,18 @@ export async function listMembers(supabase: SupabaseClient, merchantId: string):
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase
       .from("memberships")
-      .select("id, points_balance, lifetime_spend_minor, visit_count, created_at, customer:customers(id, name, email, phone)")
+      .select("id, shop_name, points_balance, lifetime_spend_minor, visit_count, created_at, customer:customers(id, name, email, phone)")
       .eq("merchant_id", merchantId)
       .order("created_at", { ascending: false })
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) throw error;
-    out.push(...(data as unknown as MemberRow[]));
+    // the shop's own name for the member comes first
+    type Raw = MemberRow & { shop_name: string | null };
+    for (const r of data as unknown as Raw[]) {
+      const { shop_name, ...row } = r;
+      out.push({ ...row, customer: row.customer ? { ...row.customer, name: shop_name || row.customer.name } : row.customer });
+    }
     if (data.length < PAGE) return out;
   }
 }

@@ -60,7 +60,7 @@ select is((select count(*)::int from notifications where read_at is null), 0, 'o
 
 -- leaderboard
 select results_eq($$ select display_name, points_earned::int, is_me from leaderboard('voucher-cafe') $$,
-  $$ values ('Elena V.'::text, 125, true) $$, 'leaderboard shows first name and initial');
+  $$ values ('Elena'::text, 125, true) $$, 'leaderboard shows the customer''s own name, not the one staff typed');
 select set_member_prefs(member, null, false, false) from ids;
 select is((select count(*)::int from leaderboard('voucher-cafe') where not is_me), 0, 'hidden members only see their own row');
 select is((select marketing_opt_in from memberships), false, 'member can turn marketing email off');
