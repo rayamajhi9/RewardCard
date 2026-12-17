@@ -52,6 +52,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/admin/revenue` | platform admin | MRR and money received per currency (never converted), shops by plan state, open invoices, payment due, renewals in 14 days, trials ending (`admin_revenue`) |
 | `/admin/plans` | platform admin (changes: owner) | Prices per plan, currency and period; promo codes with uses (`admin_set_price`, `admin_save_promotion`, `admin_promotions`) |
 | `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, history, offers) |
+| `/me` | signed-in customer | My cards: every card the person holds, one per shop with its own balance, next reward, vouchers and messages. Default page after sign-in; staff with no cards go on to `/dashboard` |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |
 | `/m/[slug]/inbox` | member | Notifications |
 | `/m/[slug]/leaderboard` | member | Monthly top 10 (first name + last initial, opt-out) |

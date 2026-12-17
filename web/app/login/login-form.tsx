@@ -133,5 +133,6 @@ export default function LoginForm() {
 // Only allow same-site paths, so the link can't send people elsewhere.
 function safeNext(value: string | null): string {
   if (value && value.startsWith("/") && !value.startsWith("//")) return value;
-  return "/dashboard";
+  // My cards; staff with no cards of their own go on to the dashboard from there
+  return "/me";
 }
