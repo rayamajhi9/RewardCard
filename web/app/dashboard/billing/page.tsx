@@ -9,7 +9,9 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { manualPaymentDetails } from "@/lib/providers/payments";
 import {
   METHOD_NAMES,
+  PLAN_COLUMNS,
   PLAN_NAMES,
+  allowances,
   billsWarning,
   formatDay,
   lastDay,
@@ -17,6 +19,7 @@ import {
   usageRows,
   usageText,
   type BillingOverview,
+  type PlanRow,
 } from "@/lib/billing";
 import { PlanChooser } from "./plan-chooser";
 import { cancelPlan, resumePlan } from "./actions";
@@ -35,8 +38,12 @@ const STATE_BADGE: Record<BillingOverview["state"], [string, string]> = {
 export default async function BillingPage() {
   const { supabase, merchant, role } = await requireStaffMerchant();
   if (!can(role, "settings")) redirect("/dashboard");
-  const { data, error } = await supabase.rpc("billing_overview", { p_merchant: merchant.id });
+  const [{ data, error }, plans] = await Promise.all([
+    supabase.rpc("billing_overview", { p_merchant: merchant.id }),
+    supabase.from("plans").select(PLAN_COLUMNS).order("sort"),
+  ]);
   if (error) throw error;
+  if (plans.error) throw plans.error;
   const b = data as BillingOverview;
   const tz = merchant.timezone;
   const [badge, badgeClass] = STATE_BADGE[b.state];
@@ -149,7 +156,7 @@ export default async function BillingPage() {
             <h2 id="choose-h" className="panel-title">Plans</h2>
           </div>
           <div className="panel-pad">
-            <PlanChooser plan={b.plan} state={b.state} prices={b.prices} pay_currency={b.pay_currency} open_invoice={inv} paidUntil={day(b.period_end)} />
+            <PlanChooser plan={b.plan} state={b.state} prices={b.prices} pay_currency={b.pay_currency} open_invoice={inv} paidUntil={day(b.period_end)} limits={allowances((plans.data ?? []) as PlanRow[])} />
           </div>
         </section>
       ) : (

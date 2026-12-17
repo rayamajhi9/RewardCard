@@ -64,12 +64,25 @@ export type BillingOverview = Entitlements & {
 export const PLAN_ORDER: PlanCode[] = ["free", "growth", "plus"];
 export const PLAN_NAMES: Record<PlanCode, string> = { free: "Free", growth: "Growth", plus: "Plus" };
 
-// what each plan allows, as shown on the plan cards (mirrors the plans table seed)
-export const PLAN_LIMITS: Record<PlanCode, Limits & { full_history: boolean }> = {
-  free: { outlets: 1, staff: 2, members: 300, bills_month: 500, full_history: false },
-  growth: { outlets: 3, staff: 10, members: 5000, bills_month: 10000, full_history: true },
-  plus: { outlets: 20, staff: 50, members: null, bills_month: null, full_history: true },
+// what each plan allows, read from the plans table (RewardCard owners can change it)
+export type PlanAllowance = Limits & { full_history: boolean };
+export type PlanRow = {
+  code: PlanCode;
+  max_outlets: number | null;
+  max_staff: number | null;
+  max_members: number | null;
+  max_bills_month: number | null;
+  full_history: boolean;
 };
+export const PLAN_COLUMNS = "code, max_outlets, max_staff, max_members, max_bills_month, full_history";
+
+export function allowances(rows: PlanRow[]): Partial<Record<PlanCode, PlanAllowance>> {
+  const out: Partial<Record<PlanCode, PlanAllowance>> = {};
+  for (const r of rows) {
+    out[r.code] = { outlets: r.max_outlets, staff: r.max_staff, members: r.max_members, bills_month: r.max_bills_month, full_history: r.full_history };
+  }
+  return out;
+}
 
 export const METHOD_NAMES: Record<string, string> = {
   bank: "Bank transfer",

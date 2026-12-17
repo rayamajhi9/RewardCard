@@ -1,10 +1,10 @@
 import { requireAdmin } from "@/lib/admin";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatMoney, formatPoints, minorToInput } from "@/lib/money";
-import { PLAN_NAMES, lastDay, type PlanCode } from "@/lib/billing";
+import { PLAN_COLUMNS, PLAN_NAMES, lastDay, limitText, type PlanCode, type PlanRow } from "@/lib/billing";
 import { CURRENCIES } from "@/lib/currencies";
 import { DialogForm } from "../dialog-form";
-import { savePrice, savePromotion } from "../actions";
+import { savePlan, savePrice, savePromotion } from "../actions";
 
 export const metadata = { title: "Plans and prices" };
 
@@ -12,6 +12,36 @@ type Price = { plan: PlanCode; currency: string; interval: "month" | "year"; amo
 type Promo = { code: string; kind: "percent" | "amount"; value: number; currency: string | null; periods: number; valid_until: string | null; max_uses: number | null; active: boolean; shops: number; uses: number };
 
 const TZ = "Asia/Kathmandu";
+
+const LIMIT_FIELDS = [
+  ["max_outlets", "Outlets", "outlets"],
+  ["max_staff", "Staff (owner and open invites count)", "staff"],
+  ["max_members", "Members", "members"],
+  ["max_bills_month", "Bills a month (a warning only; sales are never blocked)", "bills_month"],
+] as const;
+
+function PlanFields({ p }: { p: PlanRow }) {
+  return (
+    <>
+      <input type="hidden" name="code" value={p.code} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {LIMIT_FIELDS.map(([k, label]) => (
+          <div key={k}>
+            <label className="label" htmlFor={`pl-${p.code}-${k}`}>{label}</label>
+            <input id={`pl-${p.code}-${k}`} name={k} inputMode="numeric" pattern="[1-9][0-9]*" defaultValue={p[k] ?? ""} placeholder="No limit" className="input" />
+          </div>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="full_history" defaultChecked={p.full_history} /> Full history (otherwise the last 30 days)
+      </label>
+      <div>
+        <label className="label" htmlFor={`pl-${p.code}-why`}>Reason</label>
+        <input id={`pl-${p.code}-why`} name="reason" required maxLength={500} className="input" />
+      </div>
+    </>
+  );
+}
 
 function PriceFields({ p }: { p?: Price }) {
   const k = p ? `${p.plan}-${p.currency}-${p.interval}` : "new";
@@ -58,11 +88,14 @@ function PriceFields({ p }: { p?: Price }) {
 
 export default async function AdminPlans() {
   const { supabase, isOwner } = await requireAdmin();
-  const [prices, promos] = await Promise.all([
+  const [plans, prices, promos] = await Promise.all([
+    supabase.from("plans").select(PLAN_COLUMNS).order("sort"),
     supabase.from("plan_prices").select("plan, currency, interval, amount_minor, active").order("currency").order("plan").order("interval"),
     supabase.rpc("admin_promotions"),
   ]);
+  if (plans.error) throw new Error(plans.error.message);
   if (prices.error) throw new Error(prices.error.message);
+  const planRows = (plans.data ?? []) as PlanRow[];
   if (promos.error) throw new Error(promos.error.message);
   const rows = (prices.data ?? []) as Price[];
   const codes = (promos.data ?? []) as Promo[];
@@ -72,6 +105,38 @@ export default async function AdminPlans() {
         title="Plans and prices"
         description="What shops pay. Shops in Nepal pay in NPR and everyone else in USD. A change applies to new invoices only; every change is in the audit log."
       />
+      <section className="panel">
+        <div className="panel-head">
+          <h2 className="panel-title">What each plan allows</h2>
+          <p className="text-sm text-muted">A change applies at once to every shop on the plan. Lowering a limit never removes anything: shops over it keep what they have but can&apos;t add more.</p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="table table-stack">
+            <thead>
+              <tr><th>Plan</th><th>Outlets</th><th>Staff</th><th>Members</th><th>Bills a month</th><th>History</th>{isOwner && <th><span className="sr-only">Actions</span></th>}</tr>
+            </thead>
+            <tbody>
+              {planRows.map((p) => (
+                <tr key={p.code}>
+                  <td data-label="Plan">{PLAN_NAMES[p.code]}</td>
+                  {LIMIT_FIELDS.map(([k, label, key]) => (
+                    <td key={k} data-label={label.split(" (")[0]} className="figure">{limitText(key, p[k])}</td>
+                  ))}
+                  <td data-label="History">{p.full_history ? "Full" : "Last 30 days"}</td>
+                  {isOwner && (
+                    <td data-label="">
+                      <DialogForm label="Change" title={`What ${PLAN_NAMES[p.code]} allows`} intro="Leave a limit empty for no limit." submitLabel="Save plan" action={savePlan}>
+                        <PlanFields p={p} />
+                      </DialogForm>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="panel">
         <div className="panel-head flex items-center justify-between gap-3">
           <h2 className="panel-title">Prices</h2>

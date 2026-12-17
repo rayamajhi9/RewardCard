@@ -149,3 +149,27 @@ export async function savePromotion(_: AdminResult, form: FormData): Promise<Adm
   });
   return done("/admin/plans", "Promo code saved.", error);
 }
+
+// a limit field: empty means no limit; otherwise a whole number of 1 or more
+function limitValue(form: FormData, k: string): number | null | undefined {
+  const v = text(form, k, 9);
+  if (!v) return null;
+  return /^[1-9]\d*$/.test(v) ? Number(v) : undefined;
+}
+
+export async function savePlan(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  const values = ["max_outlets", "max_staff", "max_members", "max_bills_month"].map((k) => limitValue(form, k));
+  if (values.some((v) => v === undefined)) return { error: "Enter each limit as a whole number of 1 or more, or leave it empty for no limit." };
+  const [outlets, staff, members, bills] = values;
+  const { error } = await supabase.rpc("admin_save_plan", {
+    p_code: text(form, "code", 10),
+    p_max_outlets: outlets,
+    p_max_staff: staff,
+    p_max_members: members,
+    p_max_bills_month: bills,
+    p_full_history: form.get("full_history") === "on",
+    p_reason: text(form, "reason", 500),
+  });
+  return done("/admin/plans", "Plan saved. Every shop on it has the new limits now.", error);
+}

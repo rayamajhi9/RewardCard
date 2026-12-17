@@ -11,7 +11,7 @@ import { OutletForm, type Outlet } from "../outlets/outlet-form";
 import { InviteForm } from "../staff/staff-forms";
 import ShopForm from "./shop-form";
 import { PlanChooser } from "../billing/plan-chooser";
-import { lastDay, stateSentence, type BillingOverview } from "@/lib/billing";
+import { PLAN_COLUMNS, allowances, lastDay, stateSentence, type BillingOverview, type PlanRow } from "@/lib/billing";
 
 export const metadata = { title: "Set up your shop" };
 
@@ -111,14 +111,18 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/dashb
     } else if (step === 6) {
       body = <BrandingForm m={settings} />;
     } else if (step === 7) {
-      const { data, error: e } = await supabase.rpc("billing_overview", { p_merchant: merchant.id });
+      const [{ data, error: e }, plans] = await Promise.all([
+        supabase.rpc("billing_overview", { p_merchant: merchant.id }),
+        supabase.from("plans").select(PLAN_COLUMNS).order("sort"),
+      ]);
       if (e) throw e;
+      if (plans.error) throw plans.error;
       const b = data as BillingOverview;
       body = (
         <div className="flex flex-col gap-4">
           <p className="text-sm">{stateSentence(b, merchant.timezone)}</p>
           {b.can_manage ? (
-            <PlanChooser plan={b.plan} state={b.state} prices={b.prices} pay_currency={b.pay_currency} open_invoice={b.open_invoice} paidUntil={lastDay(b.period_end, merchant.timezone)} />
+            <PlanChooser plan={b.plan} state={b.state} prices={b.prices} pay_currency={b.pay_currency} open_invoice={b.open_invoice} paidUntil={lastDay(b.period_end, merchant.timezone)} limits={allowances((plans.data ?? []) as PlanRow[])} />
           ) : (
             <p className="text-sm text-muted">Only the shop&apos;s owner can choose the plan.</p>
           )}
