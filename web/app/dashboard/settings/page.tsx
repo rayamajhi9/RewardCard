@@ -5,13 +5,18 @@ import { COUNTRIES, countryName } from "@/lib/brand";
 import { PageHeader } from "@/components/ui/page-header";
 import { ActivateButton, BrandingForm, DirectoryForm, ProfileForm, ProgrammeForm } from "./forms";
 import { loadMerchantSettings } from "./load";
+import { NetworkForm, type NetworkOptions } from "./network-form";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const { supabase, merchant, role } = await requireStaffMerchant();
   if (!can(role, "settings")) redirect("/dashboard");
-  const m = await loadMerchantSettings(supabase, merchant.id);
+  const [m, net] = await Promise.all([
+    loadMerchantSettings(supabase, merchant.id),
+    supabase.rpc("network_options", { p_merchant: merchant.id }),
+  ]);
+  if (net.error) throw net.error;
   const countries = COUNTRIES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -79,6 +84,15 @@ export default async function SettingsPage() {
         </div>
         <div className="panel-pad">
           <DirectoryForm m={m} active={merchant.status === "active"} />
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="net-h">
+        <div className="panel-head">
+          <h2 id="net-h" className="panel-title">Network</h2>
+        </div>
+        <div className="panel-pad">
+          <NetworkForm options={net.data as NetworkOptions} />
         </div>
       </section>
 

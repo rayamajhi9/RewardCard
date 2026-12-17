@@ -41,7 +41,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/rewards` | owner/manager | Reward catalogue |
 | `/dashboard/outlets` | owner/admin (outlet manager: own outlet) | Outlet details and status |
 | `/dashboard/staff` | owner, admin, outlet manager | Staff list, invites by email, role changes, removal. No invite email is sent yet: the person signs in with the invited email and joins |
-| `/dashboard/settings` | owner/admin | Business details, card branding, programme limits, open a draft shop |
+| `/dashboard/settings` | owner/admin | Business details, card branding, directory listing, network (apply, status, leave), programme limits, open a draft shop |
 | `/dashboard/billing` | owner (manage), admin (view) | Top to bottom: "To pay" card only while an invoice is open (status pill, RC- reference and payment-number copy buttons, three payment steps from `BILLING_PAYMENT_DETAILS`, "I've paid" which emails `BILLING_NOTIFY_EMAIL`, change plan, cancel invoice); plan and usage bars (amber from 80%, red at the limit) with renewal date; plan cards (Growth highlighted, monthly/yearly, promo code with Apply that previews discounts, "Payment pending" on the invoiced plan); invoices with Payment pending / Paid / Cancelled and confirmed payments; a help box (`BILLING_HELP_WHATSAPP`, `BILLING_HELP_EMAIL`). Data loads in `page.tsx`, layout in `billing-view.tsx`. Trial, payment-due and 80% bills banners show on every dashboard page for owners and admins; onboarding has a Plan step |
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
@@ -55,6 +55,8 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/m/[slug]` | public / member | Join page or the member's card (balance, value, next milestone, card code with QR and "Get a new code", history, offers) |
 | `/me` | signed-in customer | My cards: every card the person holds, one per shop with its own balance, next reward, vouchers and messages; "Cards added with your phone number" gives a code to link phone-enrolled cards at the till. Default page after sign-in; staff with no cards go on to `/dashboard` |
 | `/me/account` | signed-in customer | My account: details, Download my data (`/me/export`, a JSON file from `export_my_data()`), Your choices (consent history) and Delete my account (type DELETE; staff are told to leave their shop first). After deletion the person lands on `/me/deleted`, signed out |
+| `/network/<slug>` | network admins (404 for others) | The network's shops: applications waiting for a decision, member shops, approve / turn down / suspend / reinstate with a reason. Pilot notice |
+| `/admin/networks`, `/admin/networks/<id>` | RewardCard admins (owners change) | Create a network (name, link, currency, what 100 points are worth, first owner), open/suspend it, appoint network admins, decide on shops |
 | `/c/[code]` | public / signed-in customer | Outlet check-in from the counter poster: sign in, tap Check in (joins the shop if needed, once a day, check-in points if the shop has that rule) |
 | `/shops` | public | Directory of active shops that chose to be listed (Settings), search by name and city, link to each shop's card page |
 | `/m/[slug]/rewards` | member | Claim rewards, see and cancel vouchers |

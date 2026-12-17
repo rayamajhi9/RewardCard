@@ -38,12 +38,14 @@ export default async function MyCards() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login?next=/me");
-  const [{ data: me }, { data, error }, staffRes, { data: isAdmin }] = await Promise.all([
+  const [{ data: me }, { data, error }, staffRes, { data: isAdmin }, { data: nets }] = await Promise.all([
     supabase.rpc("my_profile"),
     supabase.rpc("my_cards"),
     supabase.from("staff").select("merchant_id", { count: "exact", head: true }).eq("user_id", user.id),
     supabase.rpc("is_platform_admin"),
+    supabase.rpc("my_networks"),
   ]);
+  const networks = (nets ?? []) as { slug: string; name: string }[];
   if (error) throw error;
   if (staffRes.error) throw staffRes.error;
   const staffCount = staffRes.count;
@@ -54,6 +56,7 @@ export default async function MyCards() {
   // staff who hold no cards themselves came to sign in to their business
   if (cards.length === 0 && (staffCount ?? 0) > 0) redirect("/dashboard");
   if (cards.length === 0 && isAdmin === true) redirect("/admin");
+  if (cards.length === 0 && networks.length === 1 && (staffCount ?? 0) === 0) redirect(`/network/${networks[0].slug}`);
 
   return (
     <div lang={lang} className="min-h-screen bg-bg">
@@ -146,6 +149,9 @@ export default async function MyCards() {
         {(staffCount ?? 0) > 0 && (
           <Link href="/dashboard" className="btn-quiet self-start">{t("me.staffLink")}</Link>
         )}
+        {networks.map((n) => (
+          <Link key={n.slug} href={`/network/${n.slug}`} className="btn-quiet self-start">{n.name}: network admin</Link>
+        ))}
       </main>
     </div>
   );
