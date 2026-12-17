@@ -62,12 +62,15 @@ create trigger memberships_card_code before insert on memberships
 -- the customer replaces their own code (a lost phone, a shared screenshot)
 create or replace function new_card_code(p_membership uuid) returns text
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare c text;
+declare c text; last_at timestamptz; found_it boolean;
 begin
-  if not exists (select 1 from memberships where id = p_membership and customer_id = my_customer_id()) then
+  -- lock the card so two taps at once can't both pass the once-a-minute check
+  select true, card_code_at into found_it, last_at from memberships
+   where id = p_membership and customer_id = my_customer_id() for update;
+  if found_it is null then
     raise exception 'This isn''t your card.' using errcode = '42501';
   end if;
-  if (select card_code_at from memberships where id = p_membership) > now() - interval '1 minute' then
+  if last_at > now() - interval '1 minute' then
     raise exception 'You just got a new code. Wait a minute before asking again.';
   end if;
   loop

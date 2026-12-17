@@ -251,15 +251,20 @@ export default function TillForm({
     }
     const code = parseCardCode(text);
     if (code) {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("memberships")
         .select("id")
         .eq("merchant_id", merchantId)
         .eq("card_code", code)
         .maybeSingle();
+      if (error) {
+        setCodeMiss("The code couldn't be checked. Try again.");
+        return;
+      }
       if (data) return choose(data.id);
-      // a scanner presses Enter at once: don't guess from the loaded list before the search answers
-      if (scanned || found?.q !== query) {
+      // A code with digits is never a name: don't let Enter open whoever's phone
+      // happens to contain those digits. All letters may be a name ("SHRESTHA").
+      if (scanned || /\d/.test(code)) {
         setCodeMiss(`No card here has the code ${formatCardCode(code)}.`);
         return;
       }
