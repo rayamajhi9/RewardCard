@@ -5,6 +5,7 @@ import { formatPoints } from "@/lib/money";
 import { AuditList, type AuditRow } from "../../audit-list";
 import { StatusForm } from "./status-form";
 import { BillingPanel, type AdminBilling } from "./billing-panel";
+import type { PaymentNotice } from "@/lib/billing";
 
 type Detail = {
   shop: {
@@ -31,13 +32,15 @@ export default async function AdminShop({ params }: PageProps<"/admin/shops/[id]
   const { id } = await params;
   const { supabase, isOwner } = await requireAdmin();
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [{ data, error }, billing] = await Promise.all([
+  const [{ data, error }, billing, notice] = await Promise.all([
     supabase.rpc("admin_merchant", { p_merchant: id }),
     supabase.rpc("admin_billing", { p_merchant: id }),
+    supabase.rpc("billing_payment_notice", { p_merchant: id }),
   ]);
   if (error?.message === "That shop doesn't exist.") notFound();
   if (error) throw new Error(error.message);
   if (billing.error) throw new Error(billing.error.message);
+  if (notice.error) throw new Error(notice.error.message);
   const d = data as Detail;
   const s = d.shop;
   const facts: [string, React.ReactNode][] = [
@@ -77,7 +80,7 @@ export default async function AdminShop({ params }: PageProps<"/admin/shops/[id]
           )}
         </div>
       </section>
-      <BillingPanel id={s.id} b={billing.data as AdminBilling} tz={s.timezone} isOwner={isOwner} />
+      <BillingPanel id={s.id} b={billing.data as AdminBilling} tz={s.timezone} isOwner={isOwner} notice={(notice.data ?? null) as PaymentNotice | null} />
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="panel" aria-labelledby="facts-h">
           <div className="panel-head">

@@ -5,7 +5,6 @@ import { useFormStatus } from "react-dom";
 import { Check, Loader2 } from "lucide-react";
 import { FormMessage } from "@/components/ui/form-message";
 import {
-  PLAN_LIMITS,
   PLAN_NAMES,
   PLAN_ORDER,
   limitText,
@@ -13,6 +12,7 @@ import {
   priceText,
   type BillingOverview,
   type Interval,
+  type PlanAllowance,
   type PlanCode,
 } from "@/lib/billing";
 import { choosePlan } from "./actions";
@@ -34,11 +34,13 @@ function PlanButton({ code, chosen, onChoose, className, children }: {
 type Props = Pick<BillingOverview, "plan" | "state" | "prices" | "pay_currency" | "open_invoice"> & {
   // the last paid day, shown when a smaller plan has to wait for it
   paidUntil?: string;
+  // what each plan allows, from the plans table
+  limits: Partial<Record<PlanCode, PlanAllowance>>;
 };
 
 // Three plan cards with a monthly/yearly switch and a promo code. Choosing a paid
 // plan opens an invoice; nothing changes until RewardCard records the payment.
-export function PlanChooser({ plan, state, prices, pay_currency, open_invoice, paidUntil }: Props) {
+export function PlanChooser({ plan, state, prices, pay_currency, open_invoice, paidUntil, limits }: Props) {
   const [interval, setInterval] = useState<Interval>(open_invoice?.interval ?? "month");
   const [result, action] = useActionState(choosePlan, null);
   const [chosen, setChosen] = useState<PlanCode | null>(null);
@@ -64,7 +66,8 @@ export function PlanChooser({ plan, state, prices, pay_currency, open_invoice, p
 
       <div className="grid gap-4 md:grid-cols-3">
         {PLAN_ORDER.map((code: PlanCode) => {
-          const l = PLAN_LIMITS[code];
+          const l = limits[code];
+          if (!l) return null;
           const current = code === plan;
           const price = code === "free" ? 0 : priceFor(prices, code, interval);
           return (

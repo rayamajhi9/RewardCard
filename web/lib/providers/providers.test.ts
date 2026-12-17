@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { emailProvider, logEmailProvider, resendProvider } from "./email";
 import { logSmsProvider } from "./sms";
-import { notifyStaffInvite, staffInviteEmail } from "./notifier";
+import { billingNotifyRecipients, notifyPaymentNotice, notifyStaffInvite, paymentNoticeEmail, staffInviteEmail } from "./notifier";
 
 const invite = {
   merchantId: "m1",
@@ -77,5 +77,33 @@ describe("staff invite email", () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ to: "sita@example.test", idempotencyKey: expect.stringMatching(/^invite:m1:sita@example\.test:cashier:\d{4}-\d{2}-\d{2}$/) }),
     );
+  });
+});
+
+describe("payment notice email", () => {
+  const n = {
+    id: "n1", reports: 1, merchantId: "m1", shop: "Momo <House>", invoice: "RC-000012", amount: "NPR 1,500.00",
+    method: "eSewa", reference: "E-77", paidOn: "2026-12-17", note: null, from: "owner@example.test", siteUrl: "https://app.example.test/",
+  };
+  it("names the shop, invoice and a link to the shop's admin page", () => {
+    const e = paymentNoticeEmail(n);
+    expect(e.subject).toBe("Payment to check: Momo <House>, RC-000012");
+    expect(e.text).toContain("https://app.example.test/admin/shops/m1");
+    expect(e.html).toContain("Momo &lt;House&gt;");
+  });
+  it("removes links and line breaks from what the shop wrote", () => {
+    const e = paymentNoticeEmail({ ...n, shop: "Bad\r\nBcc: x@y.test", reference: "see https://evil.test/pay", note: "go to www.evil.test now" });
+    expect(e.subject).toBe("Payment to check: Bad Bcc: x@y.test, RC-000012");
+    expect(e.text).not.toContain("evil.test");
+    expect(e.html).not.toContain("evil.test");
+  });
+  it("reads recipients from BILLING_NOTIFY_EMAIL and skips bad ones", () => {
+    expect(billingNotifyRecipients({ BILLING_NOTIFY_EMAIL: "a@x.test, nope, b@y.test" })).toEqual(["a@x.test", "b@y.test"]);
+    expect(billingNotifyRecipients({})).toEqual([]);
+  });
+  it("sends one email per recipient", async () => {
+    const sent: string[] = [];
+    await notifyPaymentNotice(n, ["a@x.test", "b@y.test"], { name: "t", send: async (e) => { sent.push(e.to); return { sent: true }; } });
+    expect(sent).toEqual(["a@x.test", "b@y.test"]);
   });
 });

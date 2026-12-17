@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billsWarning, daysLeft, lastDay, limitText, priceText, stateSentence, usageRows } from "./billing";
+import { allowances, billsWarning, daysLeft, lastDay, limitText, priceText, stateSentence, usageRows } from "./billing";
 
 const limits = { outlets: 1, staff: 2, members: 300, bills_month: 500 };
 
@@ -46,5 +46,17 @@ describe("billing helpers", () => {
     expect(limitText("bills_month", 500)).toBe("500 bills a month");
     expect(priceText(150000, "NPR", "month")).toMatch(/1,500\.00 a month$/);
     expect(priceText(null, "USD", "year")).toBe("Not on sale");
+  });
+});
+
+describe("allowances", () => {
+  it("maps plan rows to the limits shown on the plan cards", () => {
+    const a = allowances([
+      { code: "free", max_outlets: 2, max_staff: 2, max_members: 300, max_bills_month: 500, full_history: false },
+      { code: "plus", max_outlets: null, max_staff: 50, max_members: null, max_bills_month: null, full_history: true },
+    ]);
+    expect(a.free).toEqual({ outlets: 2, staff: 2, members: 300, bills_month: 500, full_history: false });
+    expect(a.plus?.outlets).toBeNull();
+    expect(a.growth).toBeUndefined();
   });
 });

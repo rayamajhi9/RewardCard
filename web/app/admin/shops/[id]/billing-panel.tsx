@@ -1,7 +1,7 @@
 import { formatMoney, minorToInput } from "@/lib/money";
-import { METHOD_NAMES, PLAN_NAMES, formatDay, lastDay, stateSentence, usageRows, usageText, type BillingOverview } from "@/lib/billing";
+import { METHOD_NAMES, PLAN_NAMES, formatDay, lastDay, stateSentence, usageRows, usageText, type BillingOverview, type PaymentNotice } from "@/lib/billing";
 import { DialogForm } from "../../dialog-form";
-import { givePlan, recordPayment, refundPayment } from "../../actions";
+import { dismissNotice, givePlan, recordPayment, refundPayment } from "../../actions";
 
 type AdminPayment = BillingOverview["payments"][number] & { note: string | null; recorded_by_email: string | null; refunded_minor: number };
 export type AdminBilling = Omit<BillingOverview, "payments"> & {
@@ -12,7 +12,8 @@ export type AdminBilling = Omit<BillingOverview, "payments"> & {
 const today = () => new Date().toISOString().slice(0, 10);
 
 // A shop's subscription, as RewardCard sees it, with the owner-only billing actions.
-export function BillingPanel({ id, b, tz, isOwner }: { id: string; b: AdminBilling; tz: string; isOwner: boolean }) {
+export function BillingPanel({ id, b, tz, isOwner, notice }: { id: string; b: AdminBilling; tz: string; isOwner: boolean; notice: PaymentNotice | null }) {
+  const waiting = notice && !notice.dismissed_at ? notice : null;
   const inv = b.open_invoice;
   return (
     <section className="panel" aria-labelledby="billing-h">
@@ -42,8 +43,22 @@ export function BillingPanel({ id, b, tz, isOwner }: { id: string; b: AdminBilli
               {inv.promotion ? ` (code ${inv.promotion})` : ""}
             </p>
             <p className="mt-1 text-muted">Made {formatDay(inv.created_at, tz)}. Check your statement for this reference, then record it.</p>
+            {waiting && (
+              <div className="notice notice-info mt-3" role="status">
+                <p className="font-medium">The shop says it has paid</p>
+                <p>
+                  {METHOD_NAMES[waiting.method] ?? waiting.method}, reference <span className="font-mono">{waiting.reference}</span>, paid{" "}
+                  {formatDay(`${waiting.paid_on}T12:00:00Z`, tz)}. Told us {formatDay(waiting.updated_at, tz)}
+                  {waiting.created_by_email ? ` (${waiting.created_by_email})` : ""}.
+                </p>
+                {waiting.note && <p>Note: {waiting.note}</p>}
+              </div>
+            )}
+            {notice?.dismissed_at && (
+              <p className="mt-3 text-muted">The shop&apos;s last notice was marked not found: {notice.dismiss_reason}</p>
+            )}
             {isOwner && (
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <DialogForm
                   label="Record payment"
                   buttonClass="btn btn-sm"
@@ -55,7 +70,7 @@ export function BillingPanel({ id, b, tz, isOwner }: { id: string; b: AdminBilli
                   <input type="hidden" name="id" value={id} />
                   <div>
                     <label className="label" htmlFor="p-method">How they paid</label>
-                    <select id="p-method" name="method" className="input" defaultValue="esewa">
+                    <select id="p-method" name="method" className="input" defaultValue={waiting?.method ?? "esewa"}>
                       {Object.entries(METHOD_NAMES).map(([k, v]) => (
                         <option key={k} value={k}>{v}</option>
                       ))}
@@ -63,17 +78,34 @@ export function BillingPanel({ id, b, tz, isOwner }: { id: string; b: AdminBilli
                   </div>
                   <div>
                     <label className="label" htmlFor="p-ref">Transaction ID or receipt number</label>
-                    <input id="p-ref" name="reference" required maxLength={120} className="input" autoComplete="off" />
+                    <input id="p-ref" name="reference" required maxLength={120} defaultValue={waiting?.reference ?? ""} className="input" autoComplete="off" />
                   </div>
                   <div>
                     <label className="label" htmlFor="p-date">Paid on</label>
-                    <input id="p-date" name="paid_on" type="date" defaultValue={today()} className="input" />
+                    <input id="p-date" name="paid_on" type="date" defaultValue={waiting?.paid_on ?? today()} className="input" />
                   </div>
                   <div>
                     <label className="label" htmlFor="p-note">Note <span className="text-subtle">(optional)</span></label>
                     <input id="p-note" name="note" maxLength={500} className="input" />
                   </div>
                 </DialogForm>
+                {waiting && (
+                  <DialogForm
+                    label="Payment not found"
+                    title="Tell the shop the payment wasn't found"
+                    intro="The shop sees your reason on its Billing page and can tell us again. The invoice stays open."
+                    submitLabel="Send"
+                    action={dismissNotice}
+                    danger
+                  >
+                    <input type="hidden" name="id" value={id} />
+                    <input type="hidden" name="notice" value={waiting.id} />
+                    <div>
+                      <label className="label" htmlFor="d-why">Reason</label>
+                      <input id="d-why" name="reason" required maxLength={300} className="input" placeholder="No eSewa payment with that ID yet" />
+                    </div>
+                  </DialogForm>
+                )}
               </div>
             )}
           </div>
