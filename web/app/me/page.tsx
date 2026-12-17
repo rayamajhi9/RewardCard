@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ChevronRight, CreditCard, Gift, Inbox, Ticket } from "lucide-react";
+import { ChevronRight, CreditCard, Gift, Inbox, Ticket, UserRound } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requestT } from "@/lib/i18n/server";
 import { localeOf } from "@/lib/i18n";
@@ -140,6 +140,9 @@ export default async function MyCards() {
         <LangProvider lang={lang}>
           <PhoneLinkPanel initial={profile?.phone_link ?? null} locale={locale} />
         </LangProvider>
+        <Link href="/me/account" className="btn-quiet self-start">
+          <UserRound aria-hidden size={16} /> {t("account.link")}
+        </Link>
         {(staffCount ?? 0) > 0 && (
           <Link href="/dashboard" className="btn-quiet self-start">{t("me.staffLink")}</Link>
         )}
