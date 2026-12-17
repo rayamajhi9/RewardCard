@@ -5,7 +5,7 @@
 --   it through the existing merchants_update policy.
 -- * Each change is kept in consent_events (choice 'directory', no customer).
 -- * shop_directory(q, city) returns only what the card page already shows publicly:
---   name, slug, logo, colour and the main outlet's city. Draft and suspended shops
+--   name, slug, logo, colour and the city of its first open outlet. Draft and suspended shops
 --   never appear.
 --
 -- Rollback:
@@ -37,14 +37,14 @@ returns table (slug text, name text, logo_url text, brand_color text, city text,
 language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare
   -- typed text is matched literally: escape LIKE's wildcards
-  q text := replace(replace(replace(lower(trim(coalesce(p_query, ''))), '\', '\\'), '%', '\%'), '_', '\_');
-  c text := replace(replace(replace(lower(trim(coalesce(p_city, ''))), '\', '\\'), '%', '\%'), '_', '\_');
+  q text := replace(replace(replace(lower(trim(left(coalesce(p_query, ''), 80))), '\', '\\'), '%', '\%'), '_', '\_');
+  c text := replace(replace(replace(lower(trim(left(coalesce(p_city, ''), 80))), '\', '\\'), '%', '\%'), '_', '\_');
 begin
   return query
   with shops as (
     select m.slug::text as slug, coalesce(nullif(m.card_name, ''), m.name)::text as name, m.logo_url, m.brand_color,
            (select nullif(trim(o.address->>'city'), '') from outlets o
-             where o.merchant_id = m.id order by o.created_at limit 1) as city
+             where o.merchant_id = m.id and o.active order by o.created_at, o.id limit 1) as city
       from merchants m
      where m.listed and m.status = 'active'
   )

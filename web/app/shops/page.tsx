@@ -28,7 +28,7 @@ export default async function ShopsPage({ searchParams }: PageProps<"/shops">) {
   if (error) throw error;
   const shops = (data ?? []) as Shop[];
   const total = shops[0]?.total_count ?? 0;
-  const more = page * PAGE < total;
+  const more = page < 100 && page * PAGE < total;
   const link = (p: number) => `/shops?${new URLSearchParams({ ...(q && { q }), ...(city && { city }), page: String(p) })}`;
 
   return (

@@ -1,7 +1,7 @@
 -- Run with: npx supabase test db
 -- Phase 5 task 5: the shop directory lists only active shops that chose to be listed.
 begin;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, email, aud, role, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000d1a01', 'dir-owner-a@example.test', 'authenticated', 'authenticated', now()),
@@ -50,6 +50,11 @@ set local role anon;
 select is((select count(*) from shop_directory('zzdir')), 2::bigint, 'visitors see both listed shops');
 select is((select city from shop_directory('zzdir momo')), 'Pokhara', 'with the main outlet''s city');
 select is((select count(*) from shop_directory('zzdir', 'pokh')), 1::bigint, 'search by city');
+reset role;
+insert into outlets (merchant_id, name, address, status, active, created_at)
+  select a, 'Old branch', '{"city": "Oldtown"}', 'closed', false, now() - interval '1 year' from t;
+set local role anon;
+select is((select city from shop_directory('zzdir momo')), 'Pokhara', 'a closed outlet''s city isn''t shown');
 select is((select slug from shop_directory('100%')), 'dir-tea', 'a % in the search is matched literally');
 select is((select count(*) from shop_directory('zzdir_')), 0::bigint, 'an _ in the search is matched literally');
 
