@@ -30,6 +30,7 @@ Run in this order (the hosted project is migrated by hand in the SQL Editor):
 | `20261216260000_history_limit.sql` | `history_since(m)`: start of the history a shop's plan shows (null = all; Free = last 30 days, Nepal time). `merchant_kpis` covers the last 30 days on Free (order totals and chart). The orders page and orders export apply it in the app; the full Data backup is not limited |
 | `20261217090000_admin_plan_limits.sql` | `admin_save_plan` (RewardCard owners, reason required, audited as `billing.plan`): change a plan's outlets, staff, members, bills a month and full history. Applies at once; lowering never removes anything |
 | `20261217100000_payment_notices.sql` | `billing_payment_notices` (one per invoice; RLS on, no client access). `billing_report_payment` ("I've paid", owner only, open invoice, at most 5 a day per shop), `billing_payment_notice`, `admin_payment_notices`, `admin_dismiss_payment_notice` (owner, reason shown to the shop). A notice never changes the plan |
+| `20261217110000_billing_page.sql` | `billing_quote(m, promo)` (owner; read-only promo preview for every paid plan and period, a refused code comes back as a sentence in `error`) and `billing_cancel_invoice(m)` (owner; voids the open invoice without touching the plan; refused while an "I've paid" notice is waiting) |
 | `20261216100000_policy_hardening.sql` | Splits the outlets and earning-rules `for all` policies (cashiers can no longer delete); `merchants_guard` trigger stops signed-in users changing `plan` |
 
 ## Tables

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allowances, billsWarning, daysLeft, lastDay, limitText, priceText, stateSentence, usageRows } from "./billing";
+import { paymentLines, quoteFor, renewalText, usageHint, usageLevel } from "./billing";
 
 const limits = { outlets: 1, staff: 2, members: 300, bills_month: 500 };
 
@@ -58,5 +59,54 @@ describe("allowances", () => {
     expect(a.free).toEqual({ outlets: 2, staff: 2, members: 300, bills_month: 500, full_history: false });
     expect(a.plus?.outlets).toBeNull();
     expect(a.growth).toBeUndefined();
+  });
+});
+
+describe("billing page helpers", () => {
+  const row = (key: "outlets" | "bills_month", used: number, limit: number | null) =>
+    usageRows({
+      limits: { outlets: null, staff: null, members: null, bills_month: null, [key]: limit },
+      usage: { outlets: 0, staff: 0, members: 0, bills_month: 0, [key]: used },
+    }).find((r) => r.key === key)!;
+
+  it("turns amber at 80% and red at the limit", () => {
+    expect(usageLevel(row("outlets", 1, 2))).toBe("ok");
+    expect(usageLevel(row("outlets", 4, 5))).toBe("near");
+    expect(usageLevel(row("outlets", 1, 1))).toBe("full");
+    expect(usageLevel(row("outlets", 9, null))).toBe("ok");
+  });
+
+  it("words the limit by kind", () => {
+    expect(usageHint(row("outlets", 1, 1))).toBe("Limit reached. Upgrade to add more outlets.");
+    expect(usageHint(row("bills_month", 500, 500))).toBe("Over this month's limit. Sales still go through.");
+    expect(usageHint(row("bills_month", 400, 500))).toBe("Nearly at this month's limit.");
+    expect(usageHint(row("bills_month", 2, 500))).toBeNull();
+  });
+
+  it("says when the plan ends", () => {
+    expect(renewalText({ state: "free", period_end: null, grace_until: null }, "Asia/Kathmandu")).toBe("No expiry");
+    expect(renewalText({ state: "active", period_end: "2027-01-16T18:15:00Z", grace_until: null }, "Asia/Kathmandu")).toBe(
+      "Paid until 16 Jan 2027",
+    );
+  });
+
+  it("finds the number to copy in payment details", () => {
+    const [a, b, c, d] = paymentLines([
+      "eSewa: 9800000000 (Shop Owner)",
+      "Bank account 0123-4567-8901",
+      "Put the reference in the note",
+      "Khalti 98 0000 0001",
+    ]);
+    expect(a.copy).toEqual({ value: "9800000000", label: "Copy eSewa number" });
+    expect(b.copy).toEqual({ value: "012345678901", label: "Copy account number" });
+    expect(c.copy).toBeNull();
+    expect(d.copy).toEqual({ value: "9800000001", label: "Copy Khalti number" });
+  });
+
+  it("picks the quote for a plan and period", () => {
+    const q = [{ plan: "growth" as const, interval: "month" as const, list_minor: 150000, discount_minor: 75000, amount_minor: 75000 }];
+    expect(quoteFor(q, "growth", "month")?.amount_minor).toBe(75000);
+    expect(quoteFor(q, "growth", "year")).toBeNull();
+    expect(quoteFor(undefined, "plus", "month")).toBeNull();
   });
 });

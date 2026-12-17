@@ -202,3 +202,73 @@ export function priceText(minor: number | null, currency: string, interval: Inte
   if (minor === null) return "Not on sale";
   return `${formatMoney(minor, currency)} a ${interval}`;
 }
+
+// How full a limit is: amber from 80%, red once it's reached.
+export type UsageLevel = "ok" | "near" | "full";
+export function usageLevel(r: Pick<UsageRow, "used" | "limit">): UsageLevel {
+  if (r.limit === null || r.limit <= 0) return r.limit === 0 && r.used > 0 ? "full" : "ok";
+  if (r.used >= r.limit) return "full";
+  return r.used * 5 >= r.limit * 4 ? "near" : "ok";
+}
+
+// One short line under a usage bar, or null when there's room. Bills are never
+// blocked, so their wording differs from outlets, staff and members.
+export function usageHint(r: UsageRow): string | null {
+  const level = usageLevel(r);
+  if (level === "ok") return null;
+  if (r.key === "bills_month") {
+    return level === "full" ? "Over this month's limit. Sales still go through." : "Nearly at this month's limit.";
+  }
+  return level === "full" ? `Limit reached. Upgrade to add more ${r.label}.` : "Nearly at your limit.";
+}
+
+// When the plan ends or renews, in one line.
+export function renewalText(e: Pick<Entitlements, "state" | "period_end" | "grace_until">, timeZone: string): string {
+  const until = lastDay(e.period_end, timeZone);
+  switch (e.state) {
+    case "free":
+      return "No expiry";
+    case "trialing":
+      return `Trial ends ${until}`;
+    case "active":
+      return `Paid until ${until}`;
+    case "canceling":
+      return `Ends ${until}`;
+    case "past_due":
+      return `Pay by ${lastDay(e.grace_until, timeZone)}`;
+    case "comp":
+      return e.period_end ? `Free until ${until}` : "No expiry";
+  }
+}
+
+export const INVOICE_STATUS: Record<Invoice["status"], [string, string]> = {
+  open: ["Payment pending", "badge-warning"],
+  paid: ["Paid", "badge-success"],
+  void: ["Cancelled", "badge-neutral"],
+};
+
+// A line of RewardCard's payment details, with the number in it (if any) to copy.
+// "eSewa: 9800000000 (Shop Owner)" -> copy 9800000000 as "Copy eSewa number".
+export type PaymentLine = { text: string; copy: { value: string; label: string } | null };
+export function paymentLines(lines: string[]): PaymentLine[] {
+  return lines.map((text) => {
+    const m = text.match(/(?<![\d-])\d[\d -]{5,22}\d(?![\d-])/);
+    const value = m ? m[0].replace(/[ -]/g, "") : null;
+    if (!value || value.length < 7) return { text, copy: null };
+    const lower = text.toLowerCase();
+    const label = lower.includes("esewa")
+      ? "Copy eSewa number"
+      : lower.includes("khalti")
+        ? "Copy Khalti number"
+        : /bank|account|a\/c/.test(lower)
+          ? "Copy account number"
+          : "Copy number";
+    return { text, copy: { value, label } };
+  });
+}
+
+// A promo code taken off every paid plan, from billing_quote
+export type Quote = { plan: PlanCode; interval: Interval; list_minor: number; discount_minor: number; amount_minor: number };
+export function quoteFor(quotes: Quote[] | undefined, plan: PlanCode, interval: Interval): Quote | null {
+  return quotes?.find((q) => q.plan === plan && q.interval === interval) ?? null;
+}
