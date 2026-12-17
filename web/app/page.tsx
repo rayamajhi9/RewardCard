@@ -18,7 +18,10 @@ export default function Home() {
             Sign in to your business
           </Link>
         </div>
-        <p className="text-sm text-subtle">Customers: open your shop&apos;s RewardCard link to see your points.</p>
+        <p className="text-sm text-subtle">
+          Customers: <Link href="/me" className="font-medium text-accent hover:underline">see all your cards</Link>, or open your
+          shop&apos;s RewardCard link.
+        </p>
       </div>
       <div aria-hidden className="mx-auto w-full max-w-sm rotate-[-2deg]">
         <LoyaltyCard shop="Your café" holder="Example card" points="1,240" worth="NPR 62.00" rate="20 pts = NPR 1.00" />

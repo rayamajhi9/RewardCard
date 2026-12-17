@@ -78,9 +78,12 @@ export function MemberShell({
       <Header name={name} logo={logo} lang={lang} />
       <main className="mx-auto flex max-w-md flex-col gap-5 px-5 pt-5 pb-28 text-[15px]">
         {children}
-        <form action="/auth/signout" method="post" className="text-center">
-          <button className="btn-ghost text-sm">{t("common.signOut")}</button>
-        </form>
+        <div className="flex items-center justify-center gap-2">
+          <Link href="/me" className="btn-ghost text-sm">{t("common.allCards")}</Link>
+          <form action="/auth/signout" method="post">
+            <button className="btn-ghost text-sm">{t("common.signOut")}</button>
+          </form>
+        </div>
       </main>
       <nav
         aria-label={t("tabs.label")}

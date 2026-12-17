@@ -7,6 +7,7 @@ export const en = {
   "common.rewards": "Rewards",
   "common.pts": "pts",
   "common.yourName": "Your name",
+  "common.allCards": "All my cards",
   "common.signOut": "Sign out",
   "common.saving": "Saving…",
   "common.enterName": "Please enter your name.",
@@ -154,6 +155,22 @@ export const en = {
   "login.checking": "Checking…",
   "login.submit": "Sign in",
   "login.otherEmail": "Use a different email",
+  // My cards (/me)
+  "me.title": "My cards",
+  "me.intro": "Every RewardCard you hold. Each shop's points are separate and only spent at that shop.",
+  "me.loading": "Loading your cards",
+  "me.emptyTitle": "No cards yet",
+  "me.emptyBody": "Join a shop from its RewardCard link or QR code, and its card shows here.",
+  "me.worth": "Worth about {amount}",
+  "me.next": "{points} more points for {reward}",
+  "me.ready": { one: "{count} reward you can claim", other: "{count} rewards you can claim" },
+  "me.vouchers": { one: "{count} voucher ready", other: "{count} vouchers ready" },
+  "me.unread": { one: "{count} new message", other: "{count} new messages" },
+  "me.paused": "Paused",
+  "me.open": "Open card",
+  "me.business": "Run a shop? Set up your business",
+  "me.staffLink": "Go to your business dashboard",
+
   "login.footer": "The same sign-in works for shop staff and for customers. No password needed.",
 } as const satisfies Record<string, Message>;
 
