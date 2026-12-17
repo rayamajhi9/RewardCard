@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { commitSale, voidSale, type RewardOption, type SaleQuote, type SaleResult, type VoucherOption } from "./actions";
 import { createClient } from "@/lib/supabase/client";
 import { Scanner, useCameraSupported } from "./scan-card";
+import { PhoneLinkOffer } from "./phone-link-offer";
 import { formatCardCode, parseCardCode } from "@/lib/card-code";
 import { formatMoney, formatPoints, toMinor } from "@/lib/money";
 import { CheckCircle2, Keyboard, Loader2, Lock, ScanLine, Search, Ticket, X } from "lucide-react";
@@ -509,6 +510,15 @@ export default function TillForm({
                 <span className="text-base font-medium text-muted">pts</span>
               </p>
             </div>
+          )}
+          {member && (
+            <PhoneLinkOffer
+              key={member.id}
+              supabase={supabase}
+              merchantId={merchantId}
+              membershipId={member.id}
+              onLinked={() => void fetchMember(member.id)}
+            />
           )}
 
           {(fixedOutlet || outlets.length > 1) && (

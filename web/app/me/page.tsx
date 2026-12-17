@@ -8,6 +8,9 @@ import { unitOf } from "@/lib/currencies";
 import { formatMoney, formatPoints } from "@/lib/money";
 import { brandStyle } from "@/lib/brand";
 import { EmptyState } from "@/components/ui/empty-state";
+import { LangProvider } from "@/lib/i18n/client";
+import PhoneLinkPanel from "./phone-link";
+import type { PhoneLink } from "./actions";
 
 export const metadata = { title: "My cards" };
 
@@ -44,7 +47,7 @@ export default async function MyCards() {
   if (error) throw error;
   if (staffRes.error) throw staffRes.error;
   const staffCount = staffRes.count;
-  const profile = me as { name: string | null; preferred_language: string | null } | null;
+  const profile = me as { name: string | null; preferred_language: string | null; phone_link: PhoneLink | null } | null;
   const { lang, t } = await requestT({ customer: profile?.preferred_language });
   const locale = localeOf(lang);
   const cards = (data ?? []) as Card[];
@@ -134,6 +137,9 @@ export default async function MyCards() {
             })}
           </ul>
         )}
+        <LangProvider lang={lang}>
+          <PhoneLinkPanel initial={profile?.phone_link ?? null} locale={locale} />
+        </LangProvider>
         {(staffCount ?? 0) > 0 && (
           <Link href="/dashboard" className="btn-quiet self-start">{t("me.staffLink")}</Link>
         )}
