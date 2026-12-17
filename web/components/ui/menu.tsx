@@ -68,7 +68,9 @@ export function Menu({
           id={id}
           role="menu"
           aria-label={label}
-          onClick={(e) => (e.target as HTMLElement).closest("[role=menuitem]") && setOpen(false)}
+          // Close after the click has finished: closing straight away unmounts a
+          // form item (such as Sign out) before the browser submits it.
+          onClick={(e) => (e.target as HTMLElement).closest("[role=menuitem]") && setTimeout(() => setOpen(false))}
           className={`absolute z-50 min-w-52 rounded-[var(--radius-panel)] border border-line bg-surface p-1 shadow-[var(--shadow-float)] ${
             align === "end" ? "right-0" : "left-0"
           } ${side === "top" ? "bottom-full mb-1.5" : "top-full mt-1.5"}`}
