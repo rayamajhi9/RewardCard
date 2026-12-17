@@ -38,3 +38,15 @@ export function manualPaymentDetails(): string[] {
     .filter(Boolean)
     .slice(0, 12);
 }
+
+// Who to contact when a payment hasn't been switched on. BILLING_HELP_WHATSAPP is a
+// phone number with country code (e.g. +9779800000000); BILLING_HELP_EMAIL an address.
+// Either may be empty; the Billing page then leaves that way out.
+export function billingHelp(): { whatsapp: string | null; email: string | null } {
+  const wa = (process.env.BILLING_HELP_WHATSAPP ?? "").replace(/[^\d+]/g, "");
+  const email = (process.env.BILLING_HELP_EMAIL ?? "").trim();
+  return {
+    whatsapp: /^\+?\d{7,15}$/.test(wa) ? wa : null,
+    email: /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email) ? email : null,
+  };
+}

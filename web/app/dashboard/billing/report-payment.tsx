@@ -10,8 +10,8 @@ export function ReportPayment({ reference, today, notice }: { reference: string;
   const again = notice && !notice.dismissed_at;
   return (
     <DialogForm
-      label={again ? "Change what you told us" : "I've paid"}
-      buttonClass={again ? "btn-quiet btn-sm" : "btn"}
+      label={again ? "Change what you told us" : "I've paid, add transaction ID"}
+      buttonClass={again ? "btn-quiet btn-sm" : "btn w-full sm:w-auto"}
       title={`Tell us you paid ${reference}`}
       intro="We'll check our bank or wallet and switch your plan on, usually within one working day."
       submitLabel="Send to RewardCard"
