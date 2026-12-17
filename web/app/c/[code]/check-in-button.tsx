@@ -31,7 +31,6 @@ export default function CheckInButton({ code, slug }: { code: string; slug: stri
   return (
     <form action={action} className="flex w-full flex-col gap-3">
       <input type="hidden" name="code" value={code} />
-      <input type="hidden" name="slug" value={slug} />
       {result?.error && <FormMessage tone="error">{result.error}</FormMessage>}
       <SubmitButton pending={pending} pendingLabel={t("checkin.checking")} className="btn min-h-11 w-full">
         {t("checkin.button")}

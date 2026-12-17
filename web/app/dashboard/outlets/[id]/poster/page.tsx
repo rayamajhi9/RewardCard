@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import QRCode from "qrcode";
 import { requireStaffMerchant } from "@/lib/session";
@@ -9,14 +8,11 @@ import PrintButton from "./print-button";
 
 export const metadata = { title: "Check-in poster" };
 
-// SITE_URL when set (production); otherwise the address this page was opened at,
-// which is the staff member's own view of their own app.
-async function siteUrl() {
+// Posters stay up for months, so their link comes only from SITE_URL (never from the
+// request's Host header); local development falls back to the dev server.
+function siteUrl() {
   if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, "");
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+  return process.env.NODE_ENV === "production" ? null : "http://localhost:3000";
 }
 
 export default async function PosterPage({ params }: PageProps<"/dashboard/outlets/[id]/poster">) {
@@ -32,7 +28,19 @@ export default async function PosterPage({ params }: PageProps<"/dashboard/outle
     .maybeSingle();
   if (error) throw error;
   if (!outlet) notFound();
-  const url = `${await siteUrl()}/c/${outlet.checkin_code}`;
+  const base = siteUrl();
+  if (!base) {
+    return (
+      <div className="panel panel-pad flex flex-col gap-2">
+        <h1 className="text-xl font-semibold">Check-in poster: {outlet.name}</h1>
+        <p className="text-sm text-muted">
+          The poster can&apos;t be made yet: the app&apos;s address isn&apos;t set. Add SITE_URL (for example
+          https://reward-card-virid.vercel.app) in Vercel&apos;s environment variables and redeploy.
+        </p>
+      </div>
+    );
+  }
+  const url = `${base}/c/${outlet.checkin_code}`;
   const svg = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   const { data: brand } = await supabase.from("merchants").select("card_name").eq("id", merchant.id).maybeSingle();
   const shop = brand?.card_name || merchant.name;
