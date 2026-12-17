@@ -49,6 +49,20 @@ export type Payment = {
   invoice: string | null;
 };
 
+// "I've paid" from the shop owner, waiting for RewardCard to check it
+export type PaymentNotice = {
+  id: string;
+  method: string;
+  reference: string;
+  paid_on: string;
+  note: string | null;
+  reports: number;
+  created_by_email: string | null;
+  updated_at: string;
+  dismissed_at: string | null;
+  dismiss_reason: string | null;
+};
+
 export type BillingOverview = Entitlements & {
   can_manage: boolean;
   interval: Interval | null;

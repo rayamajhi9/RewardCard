@@ -2,6 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requireStaffMerchant } from "@/lib/session";
+import { formatMoney } from "@/lib/money";
+import { METHOD_NAMES } from "@/lib/billing";
+import { notifyPaymentNotice } from "@/lib/providers/notifier";
 
 export type BillingResult = { error?: string; ok?: string } | null;
 
@@ -47,4 +50,43 @@ export async function resumePlan(): Promise<BillingResult> {
   if (error) return { error: error.message };
   revalidatePath("/dashboard", "layout");
   return { ok: "Your plan will carry on." };
+}
+
+type NoticeRow = {
+  id: string; reports: number; method: string; reference: string; paid_on: string; note: string | null;
+  created_by_email: string | null; shop: string; invoice: string; amount_minor: number; currency: string;
+};
+
+// "I've paid": the database checks the owner and the open invoice, then RewardCard
+// is emailed so someone checks the bank or wallet and records the payment.
+export async function reportPayment(_: BillingResult, form: FormData): Promise<BillingResult> {
+  const { supabase, merchant, role } = await requireStaffMerchant();
+  if (role !== "owner") return { error: "Only the shop's owner can tell us about a payment." };
+  const paidOn = String(form.get("paid_on") ?? "");
+  const { data, error } = await supabase.rpc("billing_report_payment", {
+    p_merchant: merchant.id,
+    p_method: String(form.get("method") ?? ""),
+    p_reference: String(form.get("reference") ?? "").trim().slice(0, 120),
+    p_paid_on: /^\d{4}-\d{2}-\d{2}$/.test(paidOn) ? paidOn : null,
+    p_note: String(form.get("note") ?? "").trim().slice(0, 500) || null,
+  });
+  if (error) return { error: error.message };
+  const n = data as NoticeRow;
+  const results = await notifyPaymentNotice({
+    id: n.id,
+    reports: n.reports,
+    merchantId: merchant.id,
+    shop: n.shop,
+    invoice: n.invoice,
+    amount: formatMoney(n.amount_minor, n.currency),
+    method: METHOD_NAMES[n.method] ?? n.method,
+    reference: n.reference,
+    paidOn: n.paid_on,
+    note: n.note,
+    from: n.created_by_email,
+    siteUrl: process.env.SITE_URL ?? null,
+  });
+  if (!results.some((r) => r.sent)) console.warn(`[billing] payment notice ${n.id} saved but not emailed`);
+  revalidatePath("/dashboard/billing");
+  return { ok: "Thanks. RewardCard will check the payment and switch on your plan, usually within one working day." };
 }

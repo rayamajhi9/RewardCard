@@ -41,7 +41,7 @@ No service-role key is used anywhere. Every server and browser call uses the sig
 | `/dashboard/outlets` | owner/admin (outlet manager: own outlet) | Outlet details and status |
 | `/dashboard/staff` | owner, admin, outlet manager | Staff list, invites by email, role changes, removal. No invite email is sent yet: the person signs in with the invited email and joins |
 | `/dashboard/settings` | owner/admin | Business details, card branding, programme limits, open a draft shop |
-| `/dashboard/billing` | owner (manage), admin (view) | Plan and state, usage against limits, open invoice with RC- reference and how to pay (`BILLING_PAYMENT_DETAILS`), plan cards with monthly/yearly and promo code, cancel/resume, payments. Trial, payment-due and 80% bills banners show on every dashboard page for owners and admins; onboarding has a Plan step |
+| `/dashboard/billing` | owner (manage), admin (view) | Plan and state, usage against limits, open invoice with RC- reference and how to pay (`BILLING_PAYMENT_DETAILS`), plan cards with monthly/yearly and promo code, cancel/resume, payments, an "I've paid" button (emails `BILLING_NOTIFY_EMAIL`). Trial, payment-due and 80% bills banners show on every dashboard page for owners and admins; onboarding has a Plan step |
 | `/dashboard/vouchers` | staff | Claimed vouchers, mark used, cancel |
 | `/dashboard/offers` | owner/manager | Time-boxed offers, optional popup |
 | `/dashboard/data`, `/data/export/[kind]` | staff (import: owner/manager) | CSV import of orders, CSV/JSON export |

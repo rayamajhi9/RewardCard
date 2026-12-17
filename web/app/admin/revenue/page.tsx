@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/admin";
 import { PageHeader } from "@/components/ui/page-header";
 import { formatMoney, formatPoints } from "@/lib/money";
-import { PLAN_NAMES, formatDay, lastDay, type Invoice, type PlanCode } from "@/lib/billing";
+import { METHOD_NAMES, PLAN_NAMES, formatDay, lastDay, type Invoice, type PaymentNotice, type PlanCode } from "@/lib/billing";
 
 export const metadata = { title: "Revenue" };
 
@@ -16,6 +16,8 @@ type Revenue = {
   trials_ending: Row[];
   open_invoices: (Invoice & { merchant_id: string; merchant: string })[];
 };
+
+type Notice = PaymentNotice & { merchant_id: string; shop: string; invoice: string; amount_minor: number; currency: string };
 
 const TZ = "Asia/Kathmandu";
 const STATES: [string, string][] = [
@@ -47,13 +49,35 @@ function ShopList({ title, rows, empty, detail }: { title: string; rows: Row[]; 
 // Money is shown per currency and never converted.
 export default async function AdminRevenue() {
   const { supabase } = await requireAdmin();
-  const { data, error } = await supabase.rpc("admin_revenue");
+  const [{ data, error }, noticesRes] = await Promise.all([supabase.rpc("admin_revenue"), supabase.rpc("admin_payment_notices")]);
   if (error) throw new Error(error.message);
+  if (noticesRes.error) throw new Error(noticesRes.error.message);
+  const notices = (noticesRes.data ?? []) as Notice[];
   const r = data as Revenue;
   const price = (x: Row) => (x.price_minor != null && x.price_currency ? formatMoney(x.price_minor, x.price_currency) : "");
   return (
     <>
       <PageHeader title="Revenue" description="Paid plans, money received and what needs chasing. Each currency is shown on its own; nothing is converted. Dates are in Nepal time." />
+      <section className="panel">
+        <div className="panel-head">
+          <h2 className="panel-title">Payments to check <span className="text-subtle">({notices.length})</span></h2>
+        </div>
+        {notices.length === 0 ? (
+          <p className="panel-pad text-sm text-muted">No shop is waiting for a payment to be checked.</p>
+        ) : (
+          <ul className="divide-y divide-line text-sm">
+            {notices.map((n) => (
+              <li key={n.id} className="flex flex-wrap justify-between gap-2 px-4 py-2.5">
+                <Link href={`/admin/shops/${n.merchant_id}`} className="font-medium hover:underline">{n.shop}</Link>
+                <span className="text-muted">
+                  {n.invoice} · {formatMoney(n.amount_minor, n.currency)} · {METHOD_NAMES[n.method] ?? n.method} ref{" "}
+                  <span className="font-mono">{n.reference}</span> · told us {formatDay(n.updated_at, TZ)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {(r.mrr.length ? r.mrr : [{ currency: "NPR", mrr_minor: 0, shops: 0 }]).map((m) => (
           <div key={m.currency} className="panel panel-pad">

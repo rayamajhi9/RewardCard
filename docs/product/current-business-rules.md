@@ -121,6 +121,8 @@ A person tied to an outlet (`staff.outlet_id`) acts only there; owners and admin
 - **New shops** get a 14-day Growth trial. Shops that existed before Phase 4 got Growth free for 90 days.
 - **Prices** live in `plan_prices` and RewardCard owners can change them. Shops in Nepal pay in NPR, others in USD. Yearly is 10 months' price.
 - **Choosing a paid plan** opens one invoice (`RC-nnnnnn`); nothing changes until RewardCard records the payment. Paying for the same plan extends from the current end; another plan starts now. A smaller paid plan can't be chosen while a paid period runs; it can be chosen when the period ends.
+- **Plan limits** are in the `plans` table; RewardCard owners change them on /admin/plans and every shop on the plan gets them at once.
+- **"I've paid"**: the owner tells RewardCard how, when and with which reference they paid the open invoice. RewardCard is emailed (`BILLING_NOTIFY_EMAIL`) and sees it under "Payments to check". It changes nothing until the payment is recorded; if it isn't found, the owner sees the reason and can tell us again.
 - **Payments are manual** (bank, eSewa, Khalti), recorded by a RewardCard owner. A reference can't be recorded twice. Refunds are separate negative rows and don't change the plan.
 - **Promo codes**: percent or fixed amount, for 1 or more periods, with an end date (Nepal time) and a use limit. A 100% code makes a 0 invoice that can still be recorded.
 - **After the period ends**: 7 days' grace (still the paid plan, "payment due"), then Free. Cancelling keeps the plan until the period ends, with no grace. Nothing runs on a schedule; the state is worked out from the dates.

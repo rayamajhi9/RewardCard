@@ -43,3 +43,64 @@ export async function notifyStaffInvite(i: StaffInvite, provider: EmailProvider 
   const idempotencyKey = `invite:${i.merchantId}:${i.email}:${i.role}:${day}`;
   return provider.send({ to: i.email, subject, text, html, idempotencyKey });
 }
+
+// "I've paid" from a shop owner: tell RewardCard so someone checks the bank or
+// wallet and records the payment in /admin. Recipients come from
+// BILLING_NOTIFY_EMAIL (comma-separated), never from the request.
+export type PaymentNotice = {
+  id: string;
+  reports: number;
+  merchantId: string;
+  shop: string;
+  invoice: string;
+  amount: string;
+  method: string;
+  reference: string;
+  paidOn: string;
+  note: string | null;
+  from: string | null;
+  siteUrl: string | null;
+};
+
+export function billingNotifyRecipients(env: Record<string, string | undefined> = process.env): string[] {
+  return (env.BILLING_NOTIFY_EMAIL ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s))
+    .slice(0, 5);
+}
+
+export function paymentNoticeEmail(n: PaymentNotice) {
+  const link = n.siteUrl ? `${n.siteUrl.replace(/\/$/, "")}/admin/shops/${n.merchantId}` : null;
+  const subject = `Payment to check: ${n.shop}, ${n.invoice}`;
+  const lines = [
+    `${n.shop} says they paid ${n.invoice} (${n.amount}).`,
+    "",
+    `Method: ${n.method}`,
+    `Their reference: ${n.reference}`,
+    `Paid on: ${n.paidOn}`,
+    ...(n.note ? [`Note: ${n.note}`] : []),
+    ...(n.from ? [`Sent by: ${n.from}`] : []),
+    "",
+    "Check your bank or wallet, then record the payment (or say it wasn't found) on the shop's page:",
+    link ?? "RewardCard admin > Shops",
+  ];
+  const html = `<p><strong>${escape(n.shop)}</strong> says they paid ${escape(n.invoice)} (${escape(n.amount)}).</p>
+<ul><li>Method: ${escape(n.method)}</li><li>Their reference: ${escape(n.reference)}</li><li>Paid on: ${escape(n.paidOn)}</li>${
+    n.note ? `<li>Note: ${escape(n.note)}</li>` : ""
+  }${n.from ? `<li>Sent by: ${escape(n.from)}</li>` : ""}</ul>
+<p>Check your bank or wallet, then record the payment (or say it wasn't found) on the shop's page${
+    link ? `: <a href="${escape(link)}">open in RewardCard admin</a>` : "."
+  }</p>`;
+  return { subject, text: lines.join("\n"), html };
+}
+
+export async function notifyPaymentNotice(
+  n: PaymentNotice,
+  recipients: string[] = billingNotifyRecipients(),
+  provider: EmailProvider = emailProvider(),
+): Promise<SendResult[]> {
+  const { subject, text, html } = paymentNoticeEmail(n);
+  // one email per notice version, so a retried action can't send twice
+  return Promise.all(recipients.map((to) => provider.send({ to, subject, text, html, idempotencyKey: `notice:${n.id}:${n.reports}:${to}` })));
+}

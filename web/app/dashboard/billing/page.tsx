@@ -19,9 +19,11 @@ import {
   usageRows,
   usageText,
   type BillingOverview,
+  type PaymentNotice,
   type PlanRow,
 } from "@/lib/billing";
 import { PlanChooser } from "./plan-chooser";
+import { ReportPayment } from "./report-payment";
 import { cancelPlan, resumePlan } from "./actions";
 
 export const metadata = { title: "Billing" };
@@ -38,12 +40,16 @@ const STATE_BADGE: Record<BillingOverview["state"], [string, string]> = {
 export default async function BillingPage() {
   const { supabase, merchant, role } = await requireStaffMerchant();
   if (!can(role, "settings")) redirect("/dashboard");
-  const [{ data, error }, plans] = await Promise.all([
+  const [{ data, error }, plans, noticeRes] = await Promise.all([
     supabase.rpc("billing_overview", { p_merchant: merchant.id }),
     supabase.from("plans").select(PLAN_COLUMNS).order("sort"),
+    supabase.rpc("billing_payment_notice", { p_merchant: merchant.id }),
   ]);
   if (error) throw error;
   if (plans.error) throw plans.error;
+  if (noticeRes.error) throw noticeRes.error;
+  const notice = (noticeRes.data ?? null) as PaymentNotice | null;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: merchant.timezone }).format(new Date());
   const b = data as BillingOverview;
   const tz = merchant.timezone;
   const [badge, badgeClass] = STATE_BADGE[b.state];
@@ -146,6 +152,20 @@ export default async function BillingPage() {
                 starts as soon as RewardCard confirms the payment, usually within one working day.
               </p>
             </div>
+            {notice && !notice.dismissed_at && (
+              <p className="notice notice-info" role="status">
+                <span>
+                  You told us on {formatDay(notice.updated_at, tz)} that you paid by {METHOD_NAMES[notice.method] ?? notice.method}, reference{" "}
+                  <span className="font-mono">{notice.reference}</span>. RewardCard is checking it.
+                </span>
+              </p>
+            )}
+            {notice?.dismissed_at && (
+              <p className="notice notice-warning" role="status">
+                <span>RewardCard couldn&apos;t find this payment yet: {notice.dismiss_reason}. Check the reference and tell us again.</span>
+              </p>
+            )}
+            {b.can_manage && <ReportPayment reference={inv.reference} today={today} notice={notice} />}
           </div>
         </section>
       )}

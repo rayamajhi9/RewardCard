@@ -173,3 +173,13 @@ export async function savePlan(_: AdminResult, form: FormData): Promise<AdminRes
   });
   return done("/admin/plans", "Plan saved. Every shop on it has the new limits now.", error);
 }
+
+export async function dismissNotice(_: AdminResult, form: FormData): Promise<AdminResult> {
+  const { supabase } = await requireAdmin();
+  const id = text(form, "id", 64);
+  const { error } = await supabase.rpc("admin_dismiss_payment_notice", {
+    p_notice: text(form, "notice", 64),
+    p_reason: text(form, "reason", 300),
+  });
+  return done(`/admin/shops/${id}`, "Sent. The shop sees your reason on its Billing page.", error);
+}
