@@ -9,7 +9,9 @@
 -- billing_payment_notice(m)             the notice for the open invoice (shop owner/admin or RewardCard)
 -- admin_payment_notices()               RewardCard admins: notices waiting to be checked
 -- admin_dismiss_payment_notice(id, why) RewardCard owners: the payment wasn't found; audited
--- The app emails BILLING_NOTIFY_EMAIL when a notice is sent.
+-- The app emails BILLING_NOTIFY_EMAIL when billing_report_payment returns notify = true:
+--   a new notice or one sent again after "not found", and at most 30 such emails an hour
+--   across all shops (the notice is still saved and listed in /admin past that).
 --
 -- Rollback:
 --   drop function if exists billing_report_payment(uuid, text, text, date, text), billing_payment_notice(uuid),
@@ -50,6 +52,7 @@ create or replace function billing_report_payment(p_merchant uuid, p_method text
                                                   p_paid_on date, p_note text default null)
 returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare inv billing_invoices; n billing_payment_notices; today date; ref text := trim(coalesce(p_reference, ''));
+        was_waiting boolean; notify boolean;
 begin
   if not is_staff(p_merchant, array['owner']) then
     raise exception 'Only the shop''s owner can tell us about a payment.' using errcode = '42501';
@@ -70,6 +73,12 @@ begin
         and action = 'billing.payment_reported' and at > now() - interval '24 hours') >= 5 then
     raise exception 'You''ve told us about a payment 5 times today. RewardCard will contact you.';
   end if;
+  select dismissed_at is null into was_waiting from billing_payment_notices where invoice_id = inv.id;
+  -- email only for news (a new notice, or one sent again after "not found"), and not too often overall
+  notify := coalesce(was_waiting, false) = false
+            and (select count(*) from subscription_events
+                  where action = 'billing.payment_reported' and after->>'notified' = 'true'
+                    and at > now() - interval '1 hour') < 30;
   insert into billing_payment_notices (merchant_id, invoice_id, method, reference, paid_on, note, created_by, created_by_email)
   values (p_merchant, inv.id, p_method, ref, p_paid_on, nullif(trim(coalesce(p_note, '')), ''), auth.uid(),
           (select email from auth.users where id = auth.uid()))
@@ -82,11 +91,11 @@ begin
   perform billing_event(p_merchant, 'billing.payment_reported',
                         format('RC-%s via %s, ref %s', lpad(inv.number::text, 6, '0'), p_method, ref), null,
                         jsonb_build_object('invoice', 'RC-' || lpad(inv.number::text, 6, '0'), 'method', p_method,
-                                           'reference', ref, 'paid_on', p_paid_on));
+                                           'reference', ref, 'paid_on', p_paid_on, 'notified', notify));
   return billing_notice_json(n) || jsonb_build_object(
     'shop', (select name from merchants where id = p_merchant),
     'invoice', 'RC-' || lpad(inv.number::text, 6, '0'), 'plan', inv.plan, 'interval', inv.interval,
-    'amount_minor', inv.amount_minor, 'currency', inv.currency);
+    'amount_minor', inv.amount_minor, 'currency', inv.currency, 'notify', notify);
 end $$;
 revoke all on function billing_report_payment(uuid, text, text, date, text) from public, anon;
 grant execute on function billing_report_payment(uuid, text, text, date, text) to authenticated;
@@ -120,7 +129,7 @@ end $$;
 revoke all on function admin_payment_notices() from public, anon;
 grant execute on function admin_payment_notices() to authenticated;
 
-create or replace function admin_dismiss_payment_notice(p_notice uuid, p_reason text) returns void
+create or replace function admin_dismiss_payment_notice(p_notice uuid, p_reason text) returns uuid
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare n billing_payment_notices; why text := nullif(trim(coalesce(p_reason, '')), '');
         em text := (select email from auth.users where id = auth.uid());
@@ -129,10 +138,13 @@ begin
     raise exception 'Only RewardCard owners can change billing.' using errcode = '42501';
   end if;
   if why is null then raise exception 'Give a reason. The shop sees it.'; end if;
-  select * into n from billing_payment_notices where id = p_notice for update;
+  select n0.* into n from billing_payment_notices n0
+    join billing_invoices i on i.id = n0.invoice_id and i.status = 'open'
+   where n0.id = p_notice for update of n0;
   if not found or n.dismissed_at is not null then raise exception 'That notice isn''t waiting any more.'; end if;
   update billing_payment_notices set dismissed_at = now(), dismissed_by_email = em, dismiss_reason = why where id = p_notice;
   perform billing_event(n.merchant_id, 'billing.payment_not_found', why, billing_notice_json(n), null, true);
+  return n.merchant_id;
 end $$;
 revoke all on function admin_dismiss_payment_notice(uuid, text) from public, anon;
 grant execute on function admin_dismiss_payment_notice(uuid, text) to authenticated;

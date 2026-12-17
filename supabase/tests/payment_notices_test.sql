@@ -1,7 +1,7 @@
 -- Run with: npx supabase test db
 -- "I've paid": shop owners tell RewardCard about a payment; RewardCard checks it.
 begin;
-select plan(22);
+select plan(29);
 
 insert into auth.users (id, email, aud, role, email_confirmed_at) values
   ('00000000-0000-0000-0000-0000000b8a01', 'pn-owner@example.test', 'authenticated', 'authenticated', now()),
@@ -53,12 +53,15 @@ select throws_ok($$ select billing_report_payment(m, 'esewa', 'E-1', current_dat
   'The payment date can''t be in the future.', 'a future date is refused');
 
 -- the owner tells us
+select is((select billing_payment_notice(m) from t), null, 'no notice yet');
 select is((select billing_report_payment(m, 'esewa', 'E-77', current_date - 1, 'paid from my phone')->>'invoice' from t),
           (select billing_overview(m)->'open_invoice'->>'reference' from t),
           'the notice names the open invoice');
 select is((select entitlements(m)->>'state' from t), 'trialing', 'a notice doesn''t change the plan');
+select is((select billing_report_payment(m, 'esewa', 'E-77b', current_date)->>'notify' from t), 'false',
+  'changing a waiting notice doesn''t email again');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000b8a02');
-select is((select billing_payment_notice(m)->>'reference' from t), 'E-77', 'the shop admin sees the notice');
+select is((select billing_payment_notice(m)->>'reference' from t), 'E-77b', 'the shop admin sees the latest notice');
 
 -- RewardCard sees it
 select pg_temp.act_as('00000000-0000-0000-0000-0000000b8a05');
@@ -75,15 +78,25 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000b8a01');
 select is((select billing_payment_notice(m)->>'dismiss_reason' from t), 'No eSewa payment with that ID yet', 'the shop sees why');
 
 -- telling us again re-opens it; recording the payment clears it
-select is((select (billing_report_payment(m, 'esewa', 'E-78', current_date)->>'reports')::int from t), 2, 'telling us again updates the same notice');
+select is((select (billing_report_payment(m, 'esewa', 'E-78', current_date)->>'reports')::int from t), 3, 'telling us again updates the same notice');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000b8a04');
 select lives_ok($$ select admin_record_payment(m, 'esewa', 'E-78') from t $$, 'RewardCard records the payment');
 select is((select jsonb_array_length(admin_payment_notices())), 0, 'a paid invoice''s notice leaves the list');
+select throws_ok($$ select admin_dismiss_payment_notice(notice, 'late') from t $$, 'That notice isn''t waiting any more.',
+  'a paid invoice''s notice can''t be dismissed');
+
+-- at most 5 notices a day per shop
+select pg_temp.act_as('00000000-0000-0000-0000-0000000b8a01');
+select lives_ok($$ select billing_choose_plan(m, 'plus', 'month') from t $$, 'a new invoice');
+select lives_ok($$ select billing_report_payment(m, 'bank', 'B-1', current_date) from t $$, 'the fourth notice today is fine');
+select lives_ok($$ select billing_report_payment(m, 'bank', 'B-2', current_date) from t $$, 'and the fifth');
+select throws_ok($$ select billing_report_payment(m, 'bank', 'B-3', current_date) from t $$,
+  'You''ve told us about a payment 5 times today. RewardCard will contact you.', 'the sixth is refused');
 
 -- trail
 reset role;
 select is((select count(*)::int from subscription_events where merchant_id = (select m from t)
-            and action in ('billing.payment_reported', 'billing.payment_not_found')), 3, 'notices and dismissals are in the history');
+            and action in ('billing.payment_reported', 'billing.payment_not_found')), 6, 'notices and dismissals are in the history');
 
 select * from finish();
 rollback;

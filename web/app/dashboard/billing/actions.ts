@@ -54,7 +54,7 @@ export async function resumePlan(): Promise<BillingResult> {
 
 type NoticeRow = {
   id: string; reports: number; method: string; reference: string; paid_on: string; note: string | null;
-  created_by_email: string | null; shop: string; invoice: string; amount_minor: number; currency: string;
+  created_by_email: string | null; shop: string; invoice: string; amount_minor: number; currency: string; notify: boolean;
 };
 
 // "I've paid": the database checks the owner and the open invoice, then RewardCard
@@ -72,7 +72,8 @@ export async function reportPayment(_: BillingResult, form: FormData): Promise<B
   });
   if (error) return { error: error.message };
   const n = data as NoticeRow;
-  const results = await notifyPaymentNotice({
+  // the database says when to email: news only, and not too often across all shops
+  const results = !n.notify ? [] : await notifyPaymentNotice({
     id: n.id,
     reports: n.reports,
     merchantId: merchant.id,
@@ -86,7 +87,7 @@ export async function reportPayment(_: BillingResult, form: FormData): Promise<B
     from: n.created_by_email,
     siteUrl: process.env.SITE_URL ?? null,
   });
-  if (!results.some((r) => r.sent)) console.warn(`[billing] payment notice ${n.id} saved but not emailed`);
+  if (n.notify && !results.some((r) => r.sent)) console.warn(`[billing] payment notice ${n.id} saved but not emailed`);
   revalidatePath("/dashboard/billing");
   return { ok: "Thanks. RewardCard will check the payment and switch on your plan, usually within one working day." };
 }

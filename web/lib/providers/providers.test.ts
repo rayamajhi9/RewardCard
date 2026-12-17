@@ -91,6 +91,12 @@ describe("payment notice email", () => {
     expect(e.text).toContain("https://app.example.test/admin/shops/m1");
     expect(e.html).toContain("Momo &lt;House&gt;");
   });
+  it("removes links and line breaks from what the shop wrote", () => {
+    const e = paymentNoticeEmail({ ...n, shop: "Bad\r\nBcc: x@y.test", reference: "see https://evil.test/pay", note: "go to www.evil.test now" });
+    expect(e.subject).toBe("Payment to check: Bad Bcc: x@y.test, RC-000012");
+    expect(e.text).not.toContain("evil.test");
+    expect(e.html).not.toContain("evil.test");
+  });
   it("reads recipients from BILLING_NOTIFY_EMAIL and skips bad ones", () => {
     expect(billingNotifyRecipients({ BILLING_NOTIFY_EMAIL: "a@x.test, nope, b@y.test" })).toEqual(["a@x.test", "b@y.test"]);
     expect(billingNotifyRecipients({})).toEqual([]);

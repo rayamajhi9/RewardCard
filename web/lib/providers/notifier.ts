@@ -70,7 +70,12 @@ export function billingNotifyRecipients(env: Record<string, string | undefined> 
     .slice(0, 5);
 }
 
-export function paymentNoticeEmail(n: PaymentNotice) {
+// shop-written text goes to the people who record payments: no links, no line breaks in the subject
+const noLinks = (s: string) => s.replace(/(https?:\/\/|www\.)\S*/gi, "[link removed]").slice(0, 200);
+const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ");
+
+export function paymentNoticeEmail(raw: PaymentNotice) {
+  const n = { ...raw, shop: oneLine(raw.shop), reference: noLinks(oneLine(raw.reference)), note: raw.note ? noLinks(raw.note) : null };
   const link = n.siteUrl ? `${n.siteUrl.replace(/\/$/, "")}/admin/shops/${n.merchantId}` : null;
   const subject = `Payment to check: ${n.shop}, ${n.invoice}`;
   const lines = [
