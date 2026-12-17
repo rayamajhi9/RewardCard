@@ -49,7 +49,7 @@ select is((select count(*) from consent_events where merchant_id = (select a fro
 set local role anon;
 select is((select count(*) from shop_directory('zzdir')), 2::bigint, 'visitors see both listed shops');
 select is((select city from shop_directory('zzdir momo')), 'Pokhara', 'with the main outlet''s city');
-select is((select count(*) from shop_directory(null, 'pokh')), 1::bigint, 'search by city');
+select is((select count(*) from shop_directory('zzdir', 'pokh')), 1::bigint, 'search by city');
 select is((select slug from shop_directory('100%')), 'dir-tea', 'a % in the search is matched literally');
 select is((select count(*) from shop_directory('zzdir_')), 0::bigint, 'an _ in the search is matched literally');
 
